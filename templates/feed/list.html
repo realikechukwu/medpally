@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block content_class %} feed-flush{% endblock %}
+{% block content_class %} feed-flush{% if featured_papers %} has-rail{% endif %}{% endblock %}
 
 {% block nav_title %}Your feed{% endblock %}
 
@@ -12,10 +12,13 @@
 {% block nav_bar_class %} is-overlay{% endblock %}
 
 {% block content %}
+<div class="feed-column">
 <div class="page-header">
-  <p class="page-eyebrow">{% now "l j F" %}</p>
   <div class="page-title-row">
-    <h1 class="page-title">Your feed</h1>
+    <div class="page-title-group">
+      <h1 class="page-title">Your feed</h1>
+      <p class="page-subtitle">{% if request.user.profile.specialty %}{{ request.user.profile.specialty.name }}, {% endif %}{% now "l j F" %}</p>
+    </div>
     {% comment %}
       Filter and sort sit beside the title, the way the App Store keeps your
       account beside "Today". The button fills in while anything other than
@@ -39,7 +42,6 @@
       </div>
     </details>
   </div>
-  {% if request.user.profile.specialty %}<p class="page-subtitle">{{ request.user.profile.specialty.name }}</p>{% endif %}
 
   <nav class="segmented" aria-label="Feed view">
     <a data-app-nav="replace" class="segmented-item{% if filters.tab == 'all' %} is-selected{% endif %}"{% if filters.tab == 'all' %} aria-current="page"{% endif %} href="{% url 'feed:list' %}{% querystring tab='all' cursor=None %}">All</a>
@@ -60,6 +62,8 @@
 <div id="cards">
   {% include "feed/_cards.html" %}
 </div>
+</div>
+{% if featured_papers %}{% include "feed/_featured_rail.html" %}{% endif %}
 
 <button type="button" class="back-to-top" data-back-to-top
   aria-label="Back to top" title="Back to top" hidden>

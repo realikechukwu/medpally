@@ -1,10 +1,20 @@
-/* MedPally design system — built to Apple's Human Interface Guidelines: the
-   system typeface and type scale, semantic colours that follow the system
+/* MedPally design system — built to Apple's Human Interface Guidelines, set in
+   Cal Sans: the iOS type scale, semantic colours that follow the system
    light/dark appearance, translucent navigation and tab bars, segmented
    controls, pull-down menus and inset grouped lists.
 
    The semantic colours only switch to dark on app pages (html.app). The
    marketing site has its own stylesheet, marketing.css. */
+
+/* Cal Sans 2, one variable file for every weight. Licensed under the SIL Open
+   Font License; the licence travels with it in static/fonts/. */
+@font-face {
+  font-family: "Cal Sans";
+  src: url("../fonts/CalSansVF.woff2") format("woff2");
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+}
 
 :root {
   color-scheme: light;
@@ -34,8 +44,12 @@
   --tint-fill-hover: #155670;
   --tint-soft: rgba(28, 110, 140, 0.11);
   --red: #E5352B;
+  --red-text: #C4271E;
+  --star: #B06000;
+  --field-border: #8A969D;
+  --field-placeholder: #66737B;
   --red-soft: rgba(255, 59, 48, 0.12);
-  --green: #248A3D;
+  --green: #1C6B33;
   --green-soft: rgba(52, 199, 89, 0.15);
   --bar-bg: rgba(255, 255, 255, 0.8);
   --bar-bg-grouped: rgba(242, 242, 247, 0.8);
@@ -77,6 +91,10 @@ html.app { color-scheme: light dark; }
     --tint-fill-hover: #3290B5;
     --tint-soft: rgba(109, 187, 219, 0.16);
     --red: #FF453A;
+    --red-text: #FF6961;
+    --star: #F5A623;
+    --field-border: #6C6C70;
+    --field-placeholder: #98989F;
     --red-soft: rgba(255, 69, 58, 0.18);
     --green: #30D158;
     --green-soft: rgba(48, 209, 88, 0.18);
@@ -106,12 +124,12 @@ html {
 /* Grouped screens (Account and its settings) sit on the grey grouped
    background, which has to reach the overscroll area as well. */
 html:has(#app-main.grouped) { background: var(--bg-grouped); }
-html:has(body.is-landing) { background: var(--brand-dark); }
+html:has(body.is-landing) { background: var(--brand); }
 
 body {
   background: var(--bg);
   color: var(--label);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: "Cal Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   font-size: 17px;
   line-height: 1.4;
   -webkit-font-smoothing: antialiased;
@@ -123,6 +141,9 @@ a { color: var(--tint); text-decoration: none; }
 a, button, summary, label { touch-action: manipulation; }
 
 h1, h2, h3 { color: var(--label); margin: 0 0 0.4em; }
+/* Part-way along Cal Sans's geometric axis: more character at display sizes
+   than the body setting, still easy to read in a long paper title. */
+h1, h2, .account-sentence { font-variation-settings: "GEOM" 25; }
 
 .app-main {
   max-width: var(--content-width);
@@ -133,7 +154,7 @@ h1, h2, h3 { color: var(--label); margin: 0 0 0.4em; }
 }
 .app-main:focus { outline: none; }
 .app-main.has-bottom-nav { padding-bottom: calc(var(--tab-bar-offset) + 32px); }
-body:not(.has-app-chrome) .app-main { padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
+body:not(.has-app-chrome, .is-landing) .app-main { padding-top: calc(8px + env(safe-area-inset-top, 0px)); }
 
 .visually-hidden {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
@@ -230,28 +251,23 @@ html:has(#app-main.grouped) .nav-bar.is-scrolled { background: var(--bar-bg-grou
 /* ---------------------------------------------------------------- large titles */
 
 .page-header { padding: 2px 0 14px; }
-.page-eyebrow {
-  margin: 0; font-size: 13px; font-weight: 600; line-height: 18px;
-  color: var(--label-2); text-transform: uppercase; letter-spacing: 0.02em;
-}
 .page-title {
-  margin: 0; font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: 0.011em;
+  margin: 0; font-size: 36px; line-height: 1.12; font-weight: 600;
   color: var(--label);
 }
-.page-subtitle { margin: 2px 0 0; font-size: 15px; line-height: 20px; color: var(--label-2); }
+.page-subtitle { margin: 4px 0 0; font-size: 15px; line-height: 20px; color: var(--label-body); }
 .page-title-row { display: flex; align-items: center; gap: 12px; }
-.page-title-row .page-title { flex: 1; min-width: 0; }
+.page-title-row .page-title, .page-title-group { flex: 1; min-width: 0; }
 /* A round tinted action beside a large title, like the App Store's account
    button. Filled while it has something applied (a filter). */
 .title-action-btn {
   position: relative; flex-shrink: 0;
   display: inline-flex; align-items: center; justify-content: center;
-  width: 36px; height: 36px; border-radius: 50%;
+  width: 44px; height: 44px; border-radius: 50%;
   background: var(--tint-soft); color: var(--tint); cursor: pointer; list-style: none;
   transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s var(--ease-ios);
 }
 .title-action-btn::-webkit-details-marker { display: none; }
-.title-action-btn::after { content: ""; position: absolute; inset: -4px; }
 .title-action-btn:active { transform: scale(0.9); }
 .title-action-btn:hover { color: var(--tint); }
 .title-action-btn.is-active, .title-action-btn.is-active:hover { background: var(--tint-fill); color: #fff; }
@@ -263,19 +279,19 @@ html:has(#app-main.grouped) .nav-bar.is-scrolled { background: var(--bar-bg-grou
 /* ---------------------------------------------------------------- segmented control */
 
 .segmented {
-  position: relative; display: flex; margin-top: 14px; padding: 2px;
-  border-radius: 9px; background: var(--fill-3);
+  position: relative; display: flex; margin-top: 16px; padding: 3px;
+  border-radius: 10px; background: var(--fill-3);
 }
 .segmented-item {
-  position: relative; flex: 1 1 0; min-width: 0;
+  position: relative; flex: 1 1 auto; min-width: 0;
   display: flex; align-items: center; justify-content: center; gap: 4px;
-  height: 28px; padding: 0 8px; border: 0; border-radius: 7px; background: none;
-  color: var(--label); font-family: inherit; font-size: 13px; font-weight: 500; line-height: 1;
+  height: 36px; padding: 0 8px; border: 0; border-radius: 7px; background: none;
+  color: var(--label); font-family: inherit; font-size: 14px; font-weight: 500; line-height: 1;
   white-space: nowrap; cursor: pointer;
   transition: background-color 0.2s ease, box-shadow 0.2s ease;
 }
 .segmented-item + .segmented-item::before {
-  content: ""; position: absolute; left: -0.5px; top: 7px; bottom: 7px; width: 1px;
+  content: ""; position: absolute; left: -0.5px; top: 10px; bottom: 10px; width: 1px;
   background: var(--fill); transition: opacity 0.2s ease;
 }
 .segmented-item.is-selected,
@@ -352,18 +368,16 @@ html:has(#app-main.grouped) .nav-bar.is-scrolled { background: var(--bar-bg-grou
 .week-header {
   position: sticky; top: var(--nav-bar-offset); z-index: 5;
   display: flex; align-items: center; gap: 6px; width: 100%; text-align: left;
-  padding: 9px var(--gutter) 8px; border: 0;
-  background: var(--bg); box-shadow: inset 0 -0.5px 0 var(--separator), inset 0 0.5px 0 var(--separator);
-  font-family: inherit; font-size: 13px; font-weight: 600; line-height: 18px;
-  color: var(--label-2); text-transform: uppercase; letter-spacing: 0.02em;
+  min-height: 44px; padding: 0 var(--gutter); border: 0;
+  background: var(--bg); box-shadow: inset 0 -0.5px 0 var(--separator);
+  font-family: inherit; font-size: 14px; font-weight: 600; line-height: 20px; color: var(--label-body);
   cursor: pointer;
 }
 .week-header:active { background: var(--bg-secondary); }
 /* Explicit rather than relying on the UA [hidden] rule, which any later
    display declaration on .card would silently outrank. */
 .card[hidden] { display: none; }
-.week-count { font-weight: 500; }
-.week-chevron { margin-left: auto; color: var(--label-3); transition: transform 0.2s var(--ease-ios); }
+.week-chevron { margin-left: auto; color: var(--label-2); transition: transform 0.2s var(--ease-ios); }
 .week-header[aria-expanded="false"] .week-chevron { transform: rotate(-90deg); }
 @media (prefers-reduced-motion: reduce) { .week-chevron { transition: none; } }
 
@@ -383,13 +397,12 @@ html:has(#app-main.grouped) .nav-bar.is-scrolled { background: var(--bar-bg-grou
 
 .card {
   position: relative;
-  padding: 14px var(--gutter) 4px;
+  padding: 16px var(--gutter) 4px;
   background: var(--bg);
   transition: background-color 0.15s ease;
 }
-/* Inset hairline separators, like an iOS list. */
 .card::after {
-  content: ""; position: absolute; left: var(--gutter); right: 0; bottom: 0; height: 1px;
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
   background: var(--separator); transform: scaleY(0.5); transform-origin: bottom;
 }
 /* The whole card is the tap target (the title link stretches over it), so it
@@ -402,14 +415,14 @@ html:has(#app-main.grouped) .nav-bar.is-scrolled { background: var(--bar-bg-grou
 /* An open menu has to sit above the cards that follow it. */
 .card:has(details[open]) { z-index: 6; }
 
-.card-header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.card-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .card-header .journal-cover { border-radius: 7px; flex-shrink: 0; }
 .card-source { flex: 1; min-width: 0; }
 .card-journal {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: 13px; font-weight: 600; line-height: 17px; color: var(--label);
+  font-size: 14px; font-weight: 600; line-height: 18px; color: var(--label);
 }
-.card-date { font-size: 12px; line-height: 16px; color: var(--label-2); }
+.card-date { font-size: 13px; line-height: 17px; color: var(--label-body); }
 /* nowrap so the star stays beside the design badge instead of dropping under
    it — a two-word label like "Prospective cohort" wraps inside its own box
    rather than pushing the star onto a second row. */
@@ -420,26 +433,25 @@ html:has(#app-main.grouped) .nav-bar.is-scrolled { background: var(--bar-bg-grou
 .badge {
   display: inline-block; padding: 3px 7px; border-radius: 6px;
   background: var(--green-soft); color: var(--green);
-  font-size: 11px; font-weight: 700; line-height: 14px; letter-spacing: 0.01em; white-space: nowrap;
+  font-size: 12px; font-weight: 600; line-height: 16px; white-space: nowrap;
 }
 /* A paper the reader brought in from outside their feed. */
 .badge-external { background: var(--fill-3); color: var(--label-2); }
-.summary-pending { color: var(--label-2); font-style: italic; }
+.summary-pending { color: var(--label-2); }
 /* Featured repeats on every pick, so it's a mark rather than a second word
    badge — the design label is what the eye is actually scanning for. */
-.featured-star { display: inline-flex; align-items: center; flex-shrink: 0; color: #F5A623; }
+.featured-star { display: inline-flex; align-items: center; flex-shrink: 0; color: var(--star); }
 .new-divider {
-  margin-bottom: 8px; color: var(--tint); font-size: 12px; font-weight: 700;
-  text-transform: uppercase; letter-spacing: 0.03em;
+  margin-bottom: 10px; color: var(--tint); font-size: 14px; font-weight: 600; line-height: 18px;
 }
 
-.card-title { margin: 0 0 6px; font-size: 17px; line-height: 22px; font-weight: 600; }
+.card-title { margin: 0 0 6px; font-size: 19px; line-height: 1.28; font-weight: 600; text-wrap: pretty; }
 .card-title a { color: var(--label); }
 .card-title a:focus-visible { outline: none; }
 .card-title a::after { content: ""; position: absolute; inset: 0; }
 .card.seen .card-title a, .card.seen .summary { color: var(--label-2); }
 
-.summary { margin: 0 0 10px; font-size: 15px; line-height: 20px; color: var(--label-body); }
+.summary { margin: 0 0 6px; font-size: 16px; line-height: 1.45; color: var(--label-body); text-wrap: pretty; }
 
 .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 4px; padding: 0; list-style: none; }
 .tag {
@@ -511,7 +523,7 @@ html:has(#app-main.grouped) .nav-bar.is-scrolled { background: var(--bar-bg-grou
 .detail-section-callout { padding: 14px 16px; border-radius: 14px; background: var(--tint-soft); }
 .detail-section-callout dt { color: var(--tint); }
 .summary-disclaimer {
-  margin: 4px 0 20px; color: var(--label-2); font-size: 12px; font-style: italic; line-height: 1.4;
+  margin: 4px 0 20px; color: var(--label-2); font-size: 12px; line-height: 1.4;
 }
 .detail-pending {
   display: flex; align-items: center; gap: 12px; margin: 0 0 20px; padding: 16px;
@@ -639,8 +651,6 @@ a.inset-row:active, button.inset-row:active, label.inset-row:active { background
   flex-shrink: 0; display: flex; align-items: center; gap: 4px;
   font-size: 17px; color: var(--label-2); white-space: nowrap;
 }
-.inset-row-value.is-verified { color: var(--green); }
-.inset-row-value.is-action { color: var(--tint); }
 .inset-row-center { justify-content: center; text-align: center; }
 .inset-row-destructive, .inset-row-destructive:hover { color: var(--red); }
 .chevron { flex-shrink: 0; color: var(--label-3); }
@@ -678,7 +688,6 @@ a.inset-row:active, button.inset-row:active, label.inset-row:active { background
 
 /* ---------------------------------------------------------------- account */
 
-.account-profile-row { gap: 14px; padding-top: 12px; padding-bottom: 12px; }
 .avatar {
   display: flex; align-items: center; justify-content: center; flex-shrink: 0;
   width: 40px; height: 40px; border-radius: 50%;
@@ -687,12 +696,65 @@ a.inset-row:active, button.inset-row:active, label.inset-row:active { background
 }
 .avatar-lg { width: 60px; height: 60px; font-size: 22px; }
 .avatar-sm { width: 36px; height: 36px; font-size: 13px; }
-.account-name { font-size: 20px; font-weight: 600; line-height: 25px; color: var(--label); }
-.account-email, .account-profile-meta {
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: 13px; line-height: 18px; color: var(--label-2);
+
+/* One column on a phone: the sentence, the editor it opened, then the account
+   rows. On a wide screen the editor sits alongside instead. */
+.account-layout { display: grid; gap: 24px; }
+.account-sentence {
+  margin: 0; color: var(--label); font-size: 28px; font-weight: 600; line-height: 1.42;
 }
-.account-danger-link { margin-top: 20px; text-align: center; }
+.sentence-edit {
+  padding: 0 4px; margin: 0 -2px; border-bottom: 3px solid var(--tint); border-radius: 6px 6px 0 0;
+  background: var(--tint-soft); color: var(--tint);
+  -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+.sentence-edit[aria-expanded="true"] { background: var(--tint-fill); border-color: var(--tint-fill); color: #fff; }
+.account-hint { margin: 10px 0 0; color: var(--label-body); font-size: 14px; line-height: 1.45; }
+
+.account-rows { border-bottom: 1px solid var(--separator); }
+.account-person { display: flex; align-items: center; gap: 14px; padding: 4px 0 18px; }
+.account-person-copy, .account-row-copy { flex: 1; min-width: 0; }
+.account-name { margin: 0; font-size: 20px; font-weight: 600; line-height: 25px; overflow-wrap: anywhere; }
+.account-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  min-height: 64px; padding: 10px 0; border-top: 1px solid var(--separator);
+}
+.account-row form, .account-exits form { margin: 0; }
+.account-row-label { font-size: 16px; font-weight: 600; line-height: 22px; }
+.account-row-detail { color: var(--label-body); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.account-action {
+  display: inline-flex; align-items: center; flex-shrink: 0; min-height: 44px; padding: 0;
+  border: 0; background: none; color: var(--tint);
+  font-family: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+@media (hover: hover) { .account-action:hover { text-decoration: underline; } }
+.account-action-danger { color: var(--red); font-weight: 500; }
+.account-exits { display: flex; justify-content: space-between; margin-top: 14px; }
+
+.account-panel { min-width: 0; padding: 20px; border-radius: 14px; background: var(--bg-secondary); }
+.account-panel-title { margin: 0 0 14px; font-size: 22px; font-weight: 600; line-height: 28px; }
+.account-panel-title:focus { outline: none; }
+.app-main:not(.grouped) .account-panel .inset-list { background: var(--bg-elevated); }
+.account-panel-note { margin: 10px 0 0; color: var(--label-body); font-size: 14px; line-height: 20px; }
+.account-panel-actions { display: flex; gap: 8px; margin-top: 16px; }
+.account-panel-actions .btn-primary { flex: 1; }
+/* The journal list is long, so its save button stays in reach. */
+.account-panel .journal-picker-form { padding-bottom: 0; }
+.account-panel .journal-picker-form .account-panel-actions {
+  position: sticky; z-index: 2; bottom: var(--tab-bar-offset); margin: 0 -20px -20px; padding: 12px 20px 20px;
+  border-radius: 0 0 14px 14px; background: var(--bg-secondary);
+}
+
+@media (min-width: 1024px) {
+  .account-sentence { font-size: 34px; }
+  .app-main.account-editing { max-width: 1020px; }
+  .account-editing .account-layout {
+    grid-template-columns: minmax(0, 3fr) minmax(340px, 2fr); grid-template-rows: auto 1fr;
+    column-gap: 48px; align-items: start;
+  }
+  .account-editing .account-panel { grid-column: 2; grid-row: 1 / span 2; }
+  .account-panel .journal-picker-form .account-panel-actions { bottom: 0; }
+}
 
 /* ---------------------------------------------------------------- journals */
 
@@ -749,6 +811,9 @@ a.inset-row:active, button.inset-row:active, label.inset-row:active { background
   background: var(--separator); transform: scaleY(0.5); transform-origin: top;
 }
 .journal-name-copy, .journal-group-toggle-copy { min-width: 0; display: flex; flex-direction: column; }
+.journal-name-copy { flex: 1; }
+.journal-row-cover { flex-shrink: 0; }
+.journal-row-cover .journal-cover { display: block; border-radius: 7px; }
 .journal-row .journal-name { font-size: 17px; color: var(--label); }
 .journal-short-name { font-size: 13px; color: var(--label-2); }
 .journal-group-toggle-title { font-size: 17px; color: var(--tint); }
@@ -930,13 +995,12 @@ body:not(.has-app-chrome) .toast { bottom: calc(24px + env(safe-area-inset-botto
   }
   .sidebar-nav { flex: 1; display: flex; flex-direction: column; gap: 2px; }
   .sidebar-link {
-    display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 8px;
+    display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 10px; border-radius: 10px;
     color: var(--label); font-size: 15px; font-weight: 500;
   }
   .sidebar-link svg { flex-shrink: 0; color: var(--tint); }
   .sidebar-link:hover { background: var(--fill-4); color: var(--label); }
-  .sidebar-link.is-active, .sidebar-link.is-active:hover { background: var(--tint-fill); color: #fff; }
-  .sidebar-link.is-active svg { color: #fff; }
+  .sidebar-link.is-active, .sidebar-link.is-active:hover { background: var(--tint-soft); color: var(--label); font-weight: 600; }
   .sidebar-footer {
     display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 10px; color: var(--label);
   }
@@ -952,8 +1016,31 @@ body:not(.has-app-chrome) .toast { bottom: calc(24px + env(safe-area-inset-botto
     bottom: 28px;
     right: max(24px, calc((100vw - var(--sidebar-width) - var(--content-width)) / 2 - 64px));
   }
+  .page-title { font-size: 40px; }
+  .nav-bar.is-overlay ~ .app-main { padding-top: 28px; }
   .settings-save-bar { left: var(--sidebar-width); bottom: 0; }
   .toast { left: calc(50% + var(--sidebar-width) / 2); bottom: 32px; }
+}
+
+/* This week's picks sit beside the feed once there is room for two columns. */
+.feed-rail { display: none; }
+@media (min-width: 1180px) {
+  .app-main.feed-flush.has-rail {
+    --gutter: 0px;
+    display: grid; grid-template-columns: minmax(0, 1fr) 250px; align-items: start; column-gap: 40px;
+    max-width: 980px; padding: 28px 32px 56px;
+  }
+  .has-rail > .messages { grid-column: 1 / -1; }
+  .feed-rail { display: block; position: sticky; top: calc(var(--nav-bar-height) + 16px); padding-top: 12px; }
+  .feed-rail h2 { margin: 0 0 12px; font-size: 18px; line-height: 1.25; font-weight: 600; }
+  .feed-rail-paper {
+    display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--separator);
+    color: var(--label); font-size: 15px; font-weight: 500; line-height: 1.35; text-wrap: pretty;
+  }
+  .feed-rail-paper:hover { color: var(--tint); }
+  .feed-rail-paper .journal-cover { flex-shrink: 0; border-radius: 7px; }
+  body:has(.has-rail) .nav-bar-inner { max-width: 980px; }
+  .has-rail .back-to-top { right: 24px; }
 }
 
 /* ---------------------------------------------------------------- push / pop transitions */
@@ -980,49 +1067,121 @@ body:not(.has-app-chrome) .toast { bottom: calc(24px + env(safe-area-inset-botto
 
 /* ---------------------------------------------------------------- welcome / landing */
 
-/* The hero is the whole page: no gutter, no rounded corner, and it runs
-   under the notch and the home indicator rather than stopping at them. The
-   body carries the same colour so overscroll and the iOS status bar area do
-   not flash white either. */
-body.is-landing { background: var(--brand-dark); }
-.app-main.landing-flush { max-width: none; padding: 0; }
+/* A brand-coloured band that runs edge to edge and under the notch, with the
+   page itself below it. The canvas behind carries the same colour, so neither
+   overscroll nor the iOS status bar shows a seam. */
+body.is-landing { background: var(--brand); }
+.is-landing .app-main.landing-flush { max-width: none; padding: 0; background: var(--bg); }
 
-.welcome-hero {
-  min-height: 100vh; min-height: 100dvh;
-  display: flex; flex-direction: column; align-items: center;
-  background: linear-gradient(180deg, var(--brand) 0%, var(--brand-dark) 100%);
-  color: #fff;
-  padding:
-    calc(48px + env(safe-area-inset-top, 0px))
-    calc(24px + env(safe-area-inset-right, 0px))
-    calc(32px + env(safe-area-inset-bottom, 0px))
-    calc(24px + env(safe-area-inset-left, 0px));
+.landing-inner {
+  max-width: 1120px; margin: 0 auto;
+  padding-left: max(20px, env(safe-area-inset-left, 0px));
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
 }
-.welcome-hero > * { width: 100%; max-width: 420px; }
-.welcome-hero .welcome-body {
-  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 18px; text-align: center;
+/* flow-root keeps the paper's negative margin inside the band, which is what
+   makes the band end part-way down the paper. */
+.landing-hero {
+  display: flow-root;
+  padding: calc(14px + env(safe-area-inset-top, 0px)) 0 48px;
+  background: var(--brand); color: #fff;
 }
-.welcome-mark {
-  width: 64px; height: 64px; border-radius: 18px; background: rgba(255,255,255,0.12);
-  display: flex; align-items: center; justify-content: center; color: #fff;
+.landing-hero :focus-visible { outline-color: #fff; }
+.landing-bar { display: flex; align-items: center; justify-content: space-between; }
+.landing-brand { display: inline-flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 600; }
+.landing-brand .logo-glyph { width: 28px; }
+.landing-signin { display: inline-flex; align-items: center; min-height: 44px; color: #fff; font-size: 16px; font-weight: 600; }
+.landing-signin:hover { color: #fff; text-decoration: underline; }
+.landing-pitch { padding-top: 32px; }
+.landing-pitch h1 {
+  margin: 0; color: #fff; font-size: clamp(33px, 9.5vw, 42px); font-weight: 600; line-height: 1.12; text-wrap: balance;
 }
-.welcome-mark .logo-glyph { width: 31px; }
-.welcome-hero h1 { font-size: 34px; font-weight: 700; margin: 0; color: #fff; letter-spacing: 0.011em; }
-.welcome-hero .lede { font-size: 17px; line-height: 1.45; color: rgba(255,255,255,0.75); max-width: 340px; margin: 0 auto; }
-.welcome-hero ul { text-align: left; padding-left: 1.1rem; color: rgba(255,255,255,0.85); font-size: 15px; line-height: 1.55; }
-.welcome-actions { display: flex; flex-direction: column; gap: 12px; margin-top: 24px; }
-.welcome-fineprint { text-align: center; font-size: 12px; color: rgba(255,255,255,0.55); margin: 4px 0 0; }
+.landing-lede { max-width: 26em; margin: 14px 0 24px; color: #D5E2E8; font-size: 18px; line-height: 1.45; text-wrap: pretty; }
+
+/* On a phone the paper hangs over the bottom edge of the band. */
+.landing-hero.has-demo { padding-bottom: 0; }
+.landing-demo {
+  position: relative; margin: 32px 0 -280px; border-radius: 16px;
+  background: var(--bg-elevated); color: var(--label); box-shadow: 0 10px 30px rgba(13, 42, 56, 0.18);
+}
+.landing-hero.has-demo + .landing-more { padding-top: 312px; }
+.landing-demo :focus-visible { outline-color: var(--tint); }
+.landing-paper { padding: 18px 20px 20px; }
+.landing-paper + .landing-paper { display: none; border-top: 1px solid var(--separator); }
+.landing-paper-title { margin: 0 0 8px; font-size: 18px; font-weight: 600; line-height: 23px; text-wrap: pretty; }
+.landing-paper-title a { color: var(--label); }
+.landing-paper-title a:hover { text-decoration: underline; }
+.landing-paper .summary { margin: 0; line-height: 22px; }
+.landing-so-what {
+  margin: 14px 0 0; padding: 12px 14px; border-radius: 10px;
+  background: var(--tint-soft); color: var(--label-body); font-size: 15px; line-height: 22px;
+}
+.landing-so-what strong { color: var(--tint); font-weight: 600; }
+
+.landing-more { padding-top: 36px; padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px)); }
+.landing-facts { display: grid; gap: 20px; }
+.landing-facts h2 { margin: 0 0 4px; font-size: 19px; font-weight: 600; line-height: 24px; }
+.landing-facts p { margin: 0; color: var(--label-body); font-size: 16px; line-height: 1.45; text-wrap: pretty; }
+.landing-fineprint { margin: 28px 0 0; color: var(--label-body); font-size: 14px; line-height: 1.45; }
+
+@media (min-width: 900px) {
+  .landing-inner { padding-left: 32px; padding-right: 32px; }
+  .landing-hero, .landing-hero.has-demo { padding-top: 24px; padding-bottom: 72px; }
+  .landing-columns { display: grid; align-items: center; gap: 72px; padding-top: 52px; }
+  .has-demo .landing-columns { grid-template-columns: minmax(0, 1fr) minmax(0, 500px); }
+  .landing-pitch { padding-top: 0; }
+  .landing-pitch h1 { font-size: 54px; }
+  .landing-lede { margin: 20px 0 28px; font-size: 20px; }
+  .landing-pitch .btn { display: inline-flex; width: auto; }
+  .landing-demo { margin: 0; box-shadow: none; }
+  .landing-paper + .landing-paper { display: block; }
+  .landing-hero.has-demo + .landing-more, .landing-more { padding-top: 44px; }
+  .landing-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 48px; }
+}
 
 /* ---------------------------------------------------------------- auth pages (allauth) */
 
-.auth-shell { max-width: 440px; margin: 0 auto; }
-.auth-shell h1 { margin: 4px 0 8px; font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: 0.011em; }
+.auth-shell { max-width: 460px; margin: 0 auto; }
+.auth-shell h1 { margin: 4px 0 8px; font-size: 32px; line-height: 1.12; font-weight: 600; text-wrap: balance; }
 .auth-shell > p:first-of-type,
-.auth-shell p.entrance-lede { margin-bottom: 24px; font-size: 17px; line-height: 1.4; color: var(--label-2); }
+.auth-shell p.entrance-lede { margin: 0 0 24px; font-size: 16px; line-height: 1.45; color: var(--label-body); text-wrap: pretty; }
 .auth-shell form p { margin: 0 0 14px; }
-.auth-shell form label { display: block; margin: 0 0 6px 4px; font-size: 13px; font-weight: 600; color: var(--label-2); }
-.auth-shell form ul.errorlist { margin-bottom: 10px; }
+.auth-shell form label { display: block; margin: 0 0 6px; font-size: 14px; font-weight: 600; color: var(--label); }
+.auth-shell input[type=email], .auth-shell input[type=password], .auth-shell input[type=text] {
+  height: 48px; padding: 0 14px; border: 1px solid var(--field-border); border-radius: 12px; background: var(--bg);
+}
+.auth-shell input::placeholder { color: var(--field-placeholder); }
+.auth-shell input[aria-invalid=true] { border-color: var(--red); }
+.auth-shell form ul.errorlist { margin: 6px 0 0; color: var(--red-text); font-size: 14px; line-height: 20px; }
+
+/* Signed out, the logo leads the page. On a phone the other way in (sign in,
+   or create an account) sits at the foot of the screen; given room it moves
+   to the top corner opposite the logo. */
+.auth-shell.is-entrance { display: flex; flex-direction: column; padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+.auth-brand { display: inline-flex; align-items: center; align-self: flex-start; gap: 10px; margin: 40px 0 20px; color: var(--label); font-size: 19px; font-weight: 600; }
+.auth-brand:hover { color: var(--label); }
+.auth-brand .brand-tile { width: 56px; height: 56px; border-radius: 14px; }
+.auth-brand .brand-tile .logo-glyph { width: 28px; }
+.auth-brand-name { display: none; }
+.auth-field { margin-bottom: 18px; }
+.auth-field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.auth-field-head a { font-size: 14px; font-weight: 500; }
+.auth-error { margin-bottom: 18px; padding: 12px 14px; border-radius: 12px; background: var(--red-soft); }
+.auth-shell .auth-error ul.errorlist { margin: 0; color: var(--label); }
+.auth-terms { margin: 18px 0 0; font-size: 13px; line-height: 1.5; color: var(--label-body); }
+.auth-terms a { text-decoration: underline; }
+.auth-switch { margin: auto 0 0; padding-top: 32px; text-align: center; font-size: 15px; line-height: 20px; color: var(--label-body); }
+.auth-switch a { font-weight: 600; }
+@media (min-width: 760px) {
+  .app-main.auth-shell.is-entrance { padding-top: 104px; }
+  .auth-shell h1 { font-size: 36px; }
+  .auth-shell p.entrance-lede { font-size: 17px; }
+  .auth-brand { position: absolute; top: 24px; left: 32px; margin: 0; }
+  .auth-brand .brand-tile { width: 32px; height: 32px; border-radius: 8px; }
+  .auth-brand .brand-tile .logo-glyph { width: 16px; }
+  .auth-brand-name { display: inline; }
+  .auth-switch { position: absolute; top: 30px; right: 32px; padding: 0; }
+}
+
 .auth-shell button[type=submit],
 .auth-shell input[type=submit] {
   display: flex; width: 100%; align-items: center; justify-content: center; gap: 8px;
@@ -1030,6 +1189,9 @@ body.is-landing { background: var(--brand-dark); }
   background: var(--tint-fill); color: #fff; font-family: inherit; font-size: 17px; font-weight: 600;
   cursor: pointer;
 }
+.auth-shell button[type=submit] ~ a { display: inline-block; margin-top: 14px; }
+/* The password rules Django lists under the field. */
+.auth-shell form ul:not(.errorlist) { margin: 8px 0 16px; padding-left: 20px; color: var(--label-body); font-size: 14px; line-height: 20px; }
 .auth-shell button[type=submit]:active { opacity: 0.72; }
 .auth-shell button[type=submit]:disabled { cursor: wait; opacity: 0.78; }
 .auth-shell a.button, .auth-shell button:not([type=submit]) {
@@ -1038,11 +1200,15 @@ body.is-landing { background: var(--brand-dark); }
   background: var(--tint-soft); color: var(--tint); font-family: inherit; font-size: 17px; font-weight: 600;
   text-decoration: none; cursor: pointer;
 }
+.auth-shell button.auth-show {
+  display: inline; width: auto; min-height: 0; margin: 0; padding: 0; border-radius: 4px;
+  background: none; font-size: 14px; font-weight: 500;
+}
 .auth-shell hr { margin: 20px 0; border: 0; border-top: 0.5px solid var(--separator); }
 
 .auth-divider {
   display: flex; align-items: center; gap: 12px; margin: 20px 0;
-  color: var(--label-2); font-size: 13px;
+  color: var(--label-body); font-size: 14px;
 }
 .auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 0.5px; background: var(--separator); }
 .provider-list form { margin: 0; }
@@ -1087,6 +1253,7 @@ body.is-landing { background: var(--brand-dark); }
 
 .fineprint { color: var(--label-2); font-size: 13px; }
 .journal-cover { border-radius: 9px; }
+.journal-cover text { font-family: inherit; }
 .logo-glyph { display: block; height: auto; }
 
 @media (max-width: 480px) {

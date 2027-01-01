@@ -190,7 +190,7 @@ def test_account_screen_offers_resend_only_while_unverified(client):
     resp = client.get(reverse("accounts:account"))
     body = resp.content.decode()
     assert reverse("accounts:resend_verification") not in body
-    assert "Verified" in body
+    assert "Confirm your email" not in body
 
 
 # ---------------------------------------------------------------- diagnostics

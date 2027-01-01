@@ -1,0 +1,23 @@
+{% extends "account/base_entrance.html" %}
+
+{% block head_title %}Create your {{ SITE_NAME }} account{% endblock head_title %}
+
+{% block content %}
+<h1>Create your account</h1>
+<p class="entrance-lede">Next you'll pick a specialty and we'll suggest the journals to follow.</p>
+
+{% include "socialaccount/snippets/provider_list.html" with process="login" google_label="Sign up with" %}
+<div class="auth-divider"><span>or use your email</span></div>
+
+<form method="post" action="{% url 'account_signup' %}">
+  {% csrf_token %}
+  {{ redirect_field }}
+  {% if form.non_field_errors %}<div class="auth-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  {% include "account/_email_field.html" with field=form.email %}
+  {% include "account/_password_field.html" with field=form.password1 autocomplete="new-password" placeholder="At least 8 characters" can_show=True %}
+  <button type="submit">Create account</button>
+</form>
+
+<p class="auth-terms">By creating an account you agree to the <a href="{{ MARKETING_BASE_URL }}/terms/">terms</a> and <a href="{{ MARKETING_BASE_URL }}/privacy/">privacy policy</a>.</p>
+<p class="auth-switch">Already have an account? <a href="{{ login_url }}">Sign in</a></p>
+{% endblock content %}

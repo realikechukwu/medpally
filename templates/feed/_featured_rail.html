@@ -1,0 +1,14 @@
+{% load covers %}
+{% comment %}
+  This week's picks beside the feed, on screens wide enough for a second
+  column. Narrower ones have the Featured tab, so CSS leaves this out there.
+{% endcomment %}
+<aside class="feed-rail" aria-labelledby="feed-rail-title">
+  <h2 id="feed-rail-title">Featured this week</h2>
+  {% for paper in featured_papers %}
+  <a data-app-nav class="feed-rail-paper" href="{% url 'paper_detail' paper.pmid %}">
+    {% journal_cover paper.journal size=34 %}
+    <span>{{ paper.title }}</span>
+  </a>
+  {% endfor %}
+</aside>

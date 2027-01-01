@@ -14,6 +14,31 @@ from engine.featured import FeaturedCandidate, rank_featured
 from .models import FeaturedPaper, UserPaperState
 
 
+def showcase_papers(limit: int = 2) -> list[Paper]:
+    """Real papers, with the summaries readers actually get, for the welcome page.
+
+    The newest weekly featured picks, or the newest priority studies until a
+    week has been picked. Empty on a fresh install, which the page allows for.
+    """
+    showable = Paper.objects.filter(
+        is_visible=True,
+        is_external=False,
+        summary_status=Paper.SummaryStatus.OK,
+        summary__isnull=False,
+        journal__isnull=False,
+    ).select_related("journal", "summary")
+
+    # A paper can be picked for several specialties, hence the spare rows.
+    picks = FeaturedPaper.objects.filter(paper__in=showable).order_by(
+        "-week_start", "specialty__sort_order", "rank"
+    )
+    picked_ids = list(dict.fromkeys(picks.values_list("paper_id", flat=True)[: limit * 5]))[:limit]
+    if picked_ids:
+        by_id = showable.in_bulk(picked_ids)
+        return [by_id[paper_id] for paper_id in picked_ids]
+    return list(showable.filter(is_priority_study=True).order_by("-feed_date", "-id")[:limit])
+
+
 def gather_candidates(specialty: Specialty, week_start: date) -> list[FeaturedCandidate]:
     """Gather the eligible week; separate aggregates avoid a reverse-FK fanout."""
     start = week_start - timedelta(days=7)

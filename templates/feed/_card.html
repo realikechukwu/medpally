@@ -3,10 +3,11 @@
   {% if show_new_divider %}<div class="new-divider">New since your last visit</div>{% endif %}
 
   <div class="card-header">
-    {% journal_cover paper.journal size=30 %}
+    {% journal_cover paper.journal size=34 %}
     <div class="card-source">
       <div class="card-journal">{{ paper.journal.display_name|default:paper.journal_name_raw }}</div>
-      <div class="card-date">{{ paper.feed_date }}</div>
+      {# Under a week heading the year is noise; in Saved it may be needed. #}
+      <div class="card-date">{% if week_key %}{{ paper.feed_date|date:"j M" }}{% else %}{{ paper.feed_date }}{% endif %}</div>
     </div>
     {% comment %}
       One design badge per card. is_rct comes from PubMed's publication type
@@ -23,7 +24,6 @@
   {% with summary=paper.summary %}
   {% if summary %}
   <p class="summary">{{ summary.finding }}</p>
-  <p class="tags">{% for tag in summary.tags %}<span class="tag">{{ tag }}</span>{% endfor %}</p>
   {% elif paper.summary_status == "pending" or paper.summary_status == "failed" %}
   <p class="summary summary-pending">Summary on its way.</p>
   {% else %}

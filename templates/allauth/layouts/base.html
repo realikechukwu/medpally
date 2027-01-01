@@ -12,11 +12,16 @@
 
 {% block title %}{% block head_title %}{% endblock head_title %}{% endblock title %}
 
-{% block content_class %} auth-shell{% endblock %}
+{% block content_class %} auth-shell{% if not request.user.is_authenticated %} is-entrance{% endif %}{% endblock %}
 
 {% block before_content %}
-<a href="{% url 'landing' %}" class="back-btn" aria-label="Back to {{ SITE_NAME }}">
+{% if request.user.is_authenticated %}
+{# Signed in, these are the password and Google screens opened from Account. #}
+<a href="{% url 'accounts:account' %}" class="back-btn" aria-label="Back to Account">
   <svg width="13" height="21" viewBox="0 0 13 21" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2 2.5 10.5l8 8.5"/></svg>
-  <span>{{ SITE_NAME }}</span>
+  <span>Account</span>
 </a>
+{% else %}
+<a class="auth-brand" href="{% url 'landing' %}" aria-label="{{ SITE_NAME }} home"><span class="brand-tile">{% include "_logo.html" %}</span><span class="auth-brand-name">{{ SITE_NAME }}</span></a>
+{% endif %}
 {% endblock %}

@@ -142,7 +142,9 @@ SESSION_EXPIRE_AT_BROWSER_CLOSE = False
 # allauth (65.x style settings — ACCOUNT_AUTHENTICATION_METHOD and
 # ACCOUNT_EMAIL_REQUIRED are deprecated).
 ACCOUNT_LOGIN_METHODS = {"email"}
-ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
+# One password box: the page has a "Show" button to check it, and a forgotten
+# password can be reset by email.
+ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*"]
 ACCOUNT_SIGNUP_REDIRECT_URL = "/onboarding/"
 ACCOUNT_EMAIL_VERIFICATION = "optional"
 ACCOUNT_UNIQUE_EMAIL = True

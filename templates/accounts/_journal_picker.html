@@ -1,0 +1,86 @@
+{% load covers %}{% comment %}
+  The searchable journal list, shared by onboarding, the journals settings page
+  and the editor on the Account page. Needs form, groups, active_ids and
+  selected_count, and must sit inside a <form>.
+{% endcomment %}
+  <div class="journal-picker" data-journal-picker>
+    <label class="journal-search">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+      <span class="visually-hidden">Search journals</span>
+      <input type="search" placeholder="Search journals" autocomplete="off" data-journal-search>
+      <button type="button" class="journal-search-clear" data-journal-search-clear aria-label="Clear journal search" hidden>&times;</button>
+    </label>
+
+    <div class="journal-filters segmented" role="group" aria-label="Filter journals">
+      <button type="button" class="journal-filter segmented-item is-active" data-journal-filter="recommended" aria-pressed="true">Recommended</button>
+      <button type="button" class="journal-filter segmented-item" data-journal-filter="selected" aria-pressed="false">Selected <span data-selected-filter-count>{{ selected_count }}</span></button>
+      <button type="button" class="journal-filter segmented-item" data-journal-filter="all" aria-pressed="false">All</button>
+    </div>
+
+    <div class="journal-selection-summary">
+      <span aria-live="polite"><strong data-selected-count>{{ selected_count }}</strong> <span data-selected-noun>journal{{ selected_count|pluralize }}</span> selected</span>
+      <button type="button" data-journal-reset>Reset to recommended</button>
+    </div>
+
+    {{ form.journals.errors }}
+
+    <div class="journal-results" data-journal-results>
+      {% for group in groups %}
+        {% with journals=group.journals %}
+        {% if journals %}
+        <details class="journal-group" data-journal-section data-journal-kind="{{ group.key }}"{% if group.is_open %} open{% endif %}>
+          <summary class="journal-group-summary">
+            <span>
+              <span class="journal-group-name">{{ group.name }}</span>
+              <span class="journal-group-description">{{ group.description }} · {{ journals|length }}</span>
+            </span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </summary>
+          <div class="journal-group-body">
+            {% if group.select_all_label %}
+            <label class="journal-group-toggle">
+              <span class="journal-group-toggle-copy">
+                <span class="journal-group-toggle-title">Select all recommendations</span>
+                <span class="journal-group-toggle-detail">{{ journals|length }} {{ group.select_all_label|lower }}</span>
+              </span>
+              <span class="journal-checkbox">
+                <input type="checkbox" data-journal-group-toggle="specialty" aria-label="Select all {{ group.select_all_label|lower }}">
+                <span class="box">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+                </span>
+              </span>
+            </label>
+            {% endif %}
+
+            {% for journal in journals %}
+            <label class="journal-row{% if journal.pk in active_ids %} is-selected{% endif %}"
+                   data-journal-row
+                   data-journal-kind="{{ group.key }}"
+                   data-journal-search-text="{{ journal.display_name|lower }} {{ journal.short_name|lower }}">
+              <span class="journal-row-cover" aria-hidden="true">{% journal_cover journal size=32 %}</span>
+              <span class="journal-name-copy">
+                <span class="journal-name">{{ journal.display_name }}</span>
+                {% if journal.short_name and journal.short_name != journal.display_name %}<span class="journal-short-name">{{ journal.short_name }}</span>{% endif %}
+              </span>
+              <span class="journal-checkbox">
+                <input type="checkbox" name="journals" value="{{ journal.pk }}"
+                       {% if group.is_recommended %}data-journal-group="specialty" data-journal-recommended{% endif %}
+                       {% if journal.pk in active_ids %}checked{% endif %}>
+                <span class="box">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+                </span>
+              </span>
+            </label>
+            {% endfor %}
+          </div>
+        </details>
+        {% endif %}
+        {% endwith %}
+      {% endfor %}
+      <div class="journal-empty" data-journal-empty hidden>
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+        <strong>No journals found</strong>
+        <span>Try another name or switch filters.</span>
+      </div>
+    </div>
+  </div>

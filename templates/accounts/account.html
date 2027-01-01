@@ -1,95 +1,88 @@
 {% extends "base.html" %}
+{% load socialaccount %}
 
-{% block content_class %} grouped{% endblock %}
+{% block content_class %} account-page{% if editing %} account-editing{% endif %}{% endblock %}
 
 {% block nav_bar_class %} is-overlay{% endblock %}
 
 {% block content %}
+{% url 'accounts:account' as account_url %}
 <div class="page-header">
   <h1 class="page-title">Account</h1>
 </div>
 
-<div class="inset-list">
-  <a data-app-nav class="inset-row account-profile-row" href="{% url 'accounts:settings_profile' %}" aria-label="Edit profile">
-    <span class="avatar avatar-lg" aria-hidden="true">{{ initials }}</span>
-    <span class="inset-row-copy">
-      <span class="account-name">{{ profile.full_name|default:request.user.email }}</span>
-      <span class="account-email">{{ request.user.email }}</span>
-      <span class="account-profile-meta">{{ profile.specialty.name|default:"Specialty not set" }}{% if profile.workplace %} · {{ profile.workplace }}{% endif %}</span>
-    </span>
-    <svg class="chevron" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1.5 1.5 5 5.5-5 5.5"/></svg>
-  </a>
-</div>
+<div class="account-layout">
+  {# Each highlighted part opens its editor on this page; again closes it. #}
+  <section aria-label="What you follow">
+    <p class="account-sentence">You follow <a data-app-nav="replace" class="sentence-edit" href="{{ account_url }}{% if editing != 'journals' %}?edit=journals{% endif %}" aria-expanded="{% if editing == 'journals' %}true{% else %}false{% endif %}">{{ journal_count|default:"no" }} journal{{ journal_count|pluralize }}</a>{% if profile.specialty %} in <a data-app-nav="replace" class="sentence-edit" href="{{ account_url }}{% if editing != 'specialty' %}?edit=specialty{% endif %}" aria-expanded="{% if editing == 'specialty' %}true{% else %}false{% endif %}">{{ profile.specialty.name|lower }}</a>{% else %}, have <a data-app-nav="replace" class="sentence-edit" href="{{ account_url }}{% if editing != 'specialty' %}?edit=specialty{% endif %}" aria-expanded="{% if editing == 'specialty' %}true{% else %}false{% endif %}">no specialty set</a>{% endif %} and want a roundup <a data-app-nav="replace" class="sentence-edit" href="{{ account_url }}{% if editing != 'frequency' %}?edit=frequency{% endif %}" aria-expanded="{% if editing == 'frequency' %}true{% else %}false{% endif %}">{{ frequency_phrase }}</a>.</p>
+    <p class="account-hint">Select a highlighted part to change it. Emails are coming soon. Your feed updates every night either way.</p>
+  </section>
 
-<h2 class="list-section-title">Reading preferences</h2>
-<div class="inset-list">
-  <a data-app-nav class="inset-row" href="{% url 'accounts:settings_journals' %}">
-    <span class="row-icon row-icon-blue" aria-hidden="true">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5v16M8.5 7.5h7"/></svg>
-    </span>
-    <span class="inset-row-copy">
-      <span class="inset-row-label">Journals</span>
-      <span class="inset-row-detail">{% if journal_preview %}{{ journal_preview }}{% else %}Choose journals for your feed{% endif %}</span>
-    </span>
-    <span class="inset-row-value">{{ journal_count }} selected</span>
-    <svg class="chevron" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1.5 1.5 5 5.5-5 5.5"/></svg>
-  </a>
-  <a data-app-nav class="inset-row" href="{% url 'accounts:settings_notifications' %}">
-    <span class="row-icon row-icon-red" aria-hidden="true">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5a6.5 6.5 0 0 0-6.5 6.5v3.6L3.8 15.4c-.5.8.1 1.8 1 1.8h14.4c.9 0 1.5-1 1-1.8l-1.7-2.8V9A6.5 6.5 0 0 0 12 2.5ZM9.3 18.7a2.8 2.8 0 0 0 5.4 0H9.3Z"/></svg>
-    </span>
-    <span class="inset-row-copy">
-      <span class="inset-row-label">Update frequency</span>
-      <span class="inset-row-detail">How often you want a new roundup.</span>
-    </span>
-    <span class="inset-row-value">{{ profile.get_update_frequency_display }}</span>
-    <svg class="chevron" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1.5 1.5 5 5.5-5 5.5"/></svg>
-  </a>
-</div>
-<p class="list-section-footer">Control what appears in your personalised feed.</p>
+  {% if editing %}{% include "accounts/_account_editor.html" %}{% endif %}
 
-<h2 class="list-section-title">Account &amp; security</h2>
-<div class="inset-list">
-  {% if email_verified %}
-  <div class="inset-row">
-    <span class="row-icon row-icon-green" aria-hidden="true">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7 8.5 6 8.5-6"/></svg>
-    </span>
-    <span class="inset-row-copy">
-      <span class="inset-row-label">Email</span>
-      <span class="inset-row-detail">{{ request.user.email }}</span>
-    </span>
-    <span class="inset-row-value is-verified">
-      Verified
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>
-    </span>
+  <div>
+    <section class="account-rows" aria-label="Your details">
+      <div class="account-person">
+        <span class="avatar avatar-lg" aria-hidden="true">{{ initials }}</span>
+        <div class="account-person-copy">
+          <h2 class="account-name">{{ profile.full_name|default:"Add your name" }}</h2>
+          {% if profile.workplace %}<div class="account-row-detail">{{ profile.workplace }}</div>{% endif %}
+        </div>
+        <a data-app-nav class="account-action" href="{% url 'accounts:settings_profile' %}" aria-label="Edit name and workplace">Edit</a>
+      </div>
+
+      <div class="account-row">
+        <div class="account-row-copy">
+          <div class="account-row-label">{% if email_verified %}Email{% else %}Confirm your email{% endif %}</div>
+          <div class="account-row-detail">{{ request.user.email }}</div>
+        </div>
+        {# A confirmed address is the normal case, so only the other one speaks up. #}
+        {% if not email_verified %}
+        <form method="post" action="{% url 'accounts:resend_verification' %}">
+          {% csrf_token %}
+          <button type="submit" class="account-action">Resend link</button>
+        </form>
+        {% endif %}
+      </div>
+
+      {% if request.user.has_usable_password %}
+      <div class="account-row">
+        <div class="account-row-copy"><div class="account-row-label">Password</div></div>
+        <a class="account-action" href="{% url 'account_change_password' %}" aria-label="Change password">Change</a>
+      </div>
+      {% else %}
+      <div class="account-row">
+        <div class="account-row-copy">
+          <div class="account-row-label">Password</div>
+          <div class="account-row-detail">Not set</div>
+        </div>
+        <a class="account-action" href="{% url 'account_set_password' %}" aria-label="Set a password">Set</a>
+      </div>
+      {% endif %}
+
+      {% if google or GOOGLE_OAUTH_ENABLED %}
+      <div class="account-row">
+        <div class="account-row-copy">
+          <div class="account-row-label">Google</div>
+          <div class="account-row-detail">{% if google %}Connected{% if google_email %} as {{ google_email }}{% endif %}{% else %}Not connected{% endif %}</div>
+        </div>
+        {% if not google %}
+        <form method="post" action="{% provider_login_url 'google' process='connect' %}">
+          {% csrf_token %}
+          <button type="submit" class="account-action" aria-label="Connect Google">Connect</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endif %}
+    </section>
+
+    <div class="account-exits">
+      <form method="post" action="{% url 'account_logout' %}">
+        {% csrf_token %}
+        <button type="submit" class="account-action">Sign out</button>
+      </form>
+      <a href="{% url 'accounts:delete_account_confirm' %}" class="account-action account-action-danger">Delete account</a>
+    </div>
   </div>
-  {% else %}
-  <form method="post" action="{% url 'accounts:resend_verification' %}">
-    {% csrf_token %}
-    <button type="submit" class="inset-row">
-      <span class="row-icon row-icon-green" aria-hidden="true">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7 8.5 6 8.5-6"/></svg>
-      </span>
-      <span class="inset-row-copy">
-        <span class="inset-row-label">Email</span>
-        <span class="inset-row-detail">{{ request.user.email }}</span>
-      </span>
-      <span class="inset-row-value is-action">Verify</span>
-      <svg class="chevron" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m1.5 1.5 5 5.5-5 5.5"/></svg>
-    </button>
-  </form>
-  {% endif %}
-</div>
-
-<div class="inset-list inset-list-spaced">
-  <form method="post" action="{% url 'account_logout' %}">
-    {% csrf_token %}
-    <button type="submit" class="inset-row inset-row-center inset-row-destructive">Sign out</button>
-  </form>
-</div>
-
-<div class="account-danger-link">
-  <a href="{% url 'accounts:delete_account_confirm' %}" class="btn-text-danger">Delete account</a>
 </div>
 {% endblock %}

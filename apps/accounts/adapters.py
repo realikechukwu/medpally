@@ -16,6 +16,7 @@ from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 from allauth.socialaccount.models import SocialLogin
 from django.contrib import messages
 from django.http import HttpRequest
+from django.urls import reverse
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +39,16 @@ class AccountAdapter(DefaultAccountAdapter):
     the resend view say "we couldn't send it" instead of an unconditional
     "email sent" — the exact failure that made resend look like a dead button.
     """
+
+    error_messages = {
+        **DefaultAccountAdapter.error_messages,
+        "email_password_mismatch": "That email and password don't match. Try again, "
+        "or reset your password.",
+    }
+
+    def get_password_change_redirect_url(self, request: HttpRequest) -> str:
+        """Back to the screen the password link lives on, not the form again."""
+        return reverse("accounts:account")
 
     def send_mail(self, template_prefix: str, email: str, context: dict) -> None:
         try:
@@ -89,6 +100,9 @@ class AccountAdapter(DefaultAccountAdapter):
 
 
 class SocialAccountAdapter(DefaultSocialAccountAdapter):
+    def get_connect_redirect_url(self, request: HttpRequest, socialaccount: Any) -> str:
+        return reverse("accounts:account")
+
     def save_user(self, request: HttpRequest, sociallogin: SocialLogin, form: Any = None) -> Any:
         user = super().save_user(request, sociallogin, form)
         full_name = sociallogin.account.extra_data.get("name", "")

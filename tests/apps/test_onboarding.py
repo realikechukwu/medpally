@@ -434,11 +434,114 @@ def test_account_page_shows_profile_summary(client, user, cardiology, circulatio
     response = client.get(reverse("accounts:account"))
     assert response.status_code == 200
     assert b"Dr. Jane Okafor" in response.content
-    assert b"Cardiology" in response.content
-    assert b"1 selected" in response.content
-    assert b"Circ" in response.content
-    assert b"Reading preferences" in response.content
-    assert b"stat-row" not in response.content
+    assert b">1 journal</a>" in response.content
+    assert b">cardiology</a>" in response.content
+    assert b">every week</a>" in response.content
+    assert b"data-editor-title" not in response.content
+
+
+@pytest.mark.parametrize(
+    ("part", "saves_to", "field"),
+    [
+        ("journals", "accounts:settings_journals", "journals"),
+        ("specialty", "accounts:settings_profile", "specialty"),
+        ("frequency", "accounts:settings_notifications", "update_frequency"),
+    ],
+)
+def test_account_sentence_opens_one_editor_that_saves_to_its_settings_page(
+    client, user, cardiology, circulation, part, saves_to, field
+):
+    _onboard(user, cardiology, circulation)
+    client.force_login(user)
+
+    body = client.get(reverse("accounts:account"), {"edit": part}).content.decode()
+
+    assert body.count("data-editor-title") == 1
+    assert f'action="{reverse(saves_to)}"' in body
+    assert f'name="{field}"' in body
+    # Selecting the open part again closes it.
+    assert body.count('aria-expanded="true"') == 1
+    assert f'href="/account/?edit={part}"' not in body
+
+
+def test_account_specialty_editor_keeps_the_name_and_workplace(
+    client, user, cardiology, gp, circulation
+):
+    """The editor only shows specialty, but the form behind it saves all three."""
+    _onboard(user, cardiology, circulation)
+    user.profile.workplace = "Riverside General"
+    user.profile.save()
+    client.force_login(user)
+
+    form = client.get(reverse("accounts:account"), {"edit": "specialty"}).context["form"]
+    client.post(
+        reverse("accounts:settings_profile"),
+        {
+            "full_name": form["full_name"].value(),
+            "workplace": form["workplace"].value(),
+            "specialty": gp.id,
+        },
+    )
+
+    user.profile.refresh_from_db()
+    assert user.profile.specialty == gp
+    assert user.profile.full_name == "Dr. Jane Okafor"
+    assert user.profile.workplace == "Riverside General"
+
+
+def test_account_page_ignores_an_unknown_editor(client, user, cardiology, circulation):
+    _onboard(user, cardiology, circulation)
+    client.force_login(user)
+
+    response = client.get(reverse("accounts:account"), {"edit": "nonsense"})
+    assert response.status_code == 200
+    assert b"data-editor-title" not in response.content
+
+
+def test_account_page_reads_sensibly_with_nothing_chosen(client, user):
+    user.profile.onboarding_completed_at = timezone.now()
+    user.profile.save()
+    client.force_login(user)
+
+    response = client.get(reverse("accounts:account"))
+    assert b">no journals</a>" in response.content
+    assert b">no specialty set</a>" in response.content
+
+
+def test_account_page_offers_to_set_a_password_when_there_is_none(
+    client, user, cardiology, circulation
+):
+    """Someone who signed up with Google has no password to change."""
+    _onboard(user, cardiology, circulation)
+    client.force_login(user)
+    assert reverse("account_change_password").encode() in (
+        client.get(reverse("accounts:account")).content
+    )
+
+    user.set_unusable_password()
+    user.save()
+    client.force_login(user)
+    assert reverse("account_set_password").encode() in (
+        client.get(reverse("accounts:account")).content
+    )
+
+
+def test_changing_the_password_returns_to_the_account_page(client, user, cardiology, circulation):
+    _onboard(user, cardiology, circulation)
+    user.set_password("old-Passphrase-1")
+    user.save()
+    client.force_login(user)
+
+    response = client.post(
+        reverse("account_change_password"),
+        {
+            "oldpassword": "old-Passphrase-1",
+            "password1": "new-Passphrase-2",
+            "password2": "new-Passphrase-2",
+        },
+    )
+    assert response.status_code == 302
+    assert response.url == reverse("accounts:account")
 
 
 def test_account_page_initials_fall_back_to_email_when_no_name(
@@ -469,7 +572,8 @@ def test_account_page_ignores_subscriptions_to_inactive_journals(
 
     response = client.get(reverse("accounts:account"))
 
-    assert b"1 selected" in response.content
+    assert b">1 journal</a>" in response.content
+    response = client.get(reverse("accounts:account"), {"edit": "journals"})
     assert b"Inactive Journal" not in response.content
 
 

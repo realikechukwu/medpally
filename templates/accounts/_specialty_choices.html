@@ -1,0 +1,9 @@
+  <div class="inset-list" role="radiogroup" aria-label="{{ form.specialty.label }}">
+    {% for radio in form.specialty %}
+    <label class="inset-row option-check">
+      {{ radio.tag }}
+      <span class="inset-row-copy"><span class="inset-row-label">{{ radio.choice_label }}</span></span>
+      <svg class="checkmark" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>
+    </label>
+    {% endfor %}
+  </div>

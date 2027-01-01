@@ -15,6 +15,7 @@ from allauth.socialaccount.models import SocialAccount
 from django.contrib.auth import get_user_model
 from django.test import override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 pytestmark = pytest.mark.django_db
 
@@ -104,3 +105,34 @@ def test_google_signup_marks_the_email_verified_and_prefills_the_name(rf):
 
     assert saved.profile.full_name == "Ada Okafor"
     assert EmailAddress.objects.get(user=saved, email="doctor@gmail.com").verified is True
+
+
+# ---------------------------------------------------------------- account screen
+
+
+def _reader(client):
+    user = User.objects.create_user(email="reader@example.com", password="pw12345!")
+    user.profile.onboarding_completed_at = timezone.now()
+    user.profile.save()
+    client.force_login(user)
+    return user
+
+
+@override_settings(**CONFIGURED)
+def test_account_page_offers_to_connect_google_until_it_is_connected(client):
+    user = _reader(client)
+    body = client.get(reverse("accounts:account")).content.decode()
+    assert 'action="/accounts/google/login/?process=connect"' in body
+
+    SocialAccount.objects.create(
+        user=user, provider="google", uid="1", extra_data={"email": "reader@gmail.com"}
+    )
+    body = client.get(reverse("accounts:account")).content.decode()
+    assert "process=connect" not in body
+    assert "Connected as reader@gmail.com" in body
+
+
+@override_settings(GOOGLE_OAUTH_ENABLED=False)
+def test_account_page_leaves_google_out_when_it_is_not_configured(client):
+    _reader(client)
+    assert "Google" not in client.get(reverse("accounts:account")).content.decode()

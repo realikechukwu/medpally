@@ -516,6 +516,13 @@ function swapNode(current, replacement) {
   if (current && replacement && current !== replacement) current.replaceWith(replacement);
 }
 
+// An editor opened from the Account sentence replaces the page, and focus with
+// it, so a keyboard or screen reader picks up at the editor's own heading.
+function focusOpenEditor() {
+  var title = document.querySelector("#app-main [data-editor-title]");
+  if (title) title.focus({ preventScroll: true });
+}
+
 function hydratePage() {
   initBarTitle();
   initJournalGroupToggles();
@@ -523,6 +530,7 @@ function hydratePage() {
   initScrollEffects();
   initFlashMessages();
   applyWeekState();
+  focusOpenEditor();
   if (window.htmx) window.htmx.process(document.getElementById("app-main"));
   document.dispatchEvent(new CustomEvent("medpally:page-change"));
 }
@@ -1224,7 +1232,8 @@ function initAuthSubmitLoading() {
       if (!button || button.disabled) return;
 
       var label = button.textContent.trim().toLowerCase();
-      var loadingLabel = label.indexOf("sign up") >= 0 ? "Creating account…" :
+      var loadingLabel = label.indexOf("google") >= 0 ? "Opening Google…" :
+        label.indexOf("sign up") >= 0 || label.indexOf("create") >= 0 ? "Creating account…" :
         label.indexOf("sign") >= 0 || label.indexOf("log") >= 0 ? "Signing in…" :
         label.indexOf("continue") >= 0 ? "Continuing…" : "Please wait…";
       button.disabled = true;
@@ -1237,6 +1246,24 @@ function initAuthSubmitLoading() {
       button.appendChild(spinner);
       button.appendChild(document.createTextNode(loadingLabel));
     });
+  });
+}
+
+// "Show" beside a new password. The button ships hidden because it does
+// nothing without this.
+function initShowPassword() {
+  document.querySelectorAll("[data-show-password]").forEach(function (button) {
+    var input = document.getElementById(button.getAttribute("data-show-password"));
+    if (!input) return;
+    function setShown(shown) {
+      input.type = shown ? "text" : "password";
+      button.textContent = shown ? "Hide" : "Show";
+      button.setAttribute("aria-label", shown ? "Hide password" : "Show password");
+    }
+    button.hidden = false;
+    button.addEventListener("click", function () { setShown(input.type === "password"); });
+    // Password managers only offer to save a field that is still a password.
+    if (input.form) input.form.addEventListener("submit", function () { setShown(false); });
   });
 }
 
@@ -1261,6 +1288,7 @@ document.addEventListener("DOMContentLoaded", function () {
   initFlashMessages();
   applyWeekState();
   initAuthSubmitLoading();
+  initShowPassword();
   initTabNavigation();
   initAppFormSubmissions();
   initServiceWorker();

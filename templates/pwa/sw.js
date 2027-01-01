@@ -16,6 +16,7 @@ var OFFLINE_URL = "{% url 'offline' %}";
 var PRECACHE = [
   OFFLINE_URL,
   "{% static 'css/app.css' %}",
+  "{% static 'fonts/CalSansVF.woff2' %}",
   "{% static 'js/app.js' %}",
   "{% static 'js/htmx.min.js' %}"
 ];

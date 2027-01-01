@@ -1,0 +1,5 @@
+<div class="auth-field">
+  <div class="auth-field-head"><label for="{{ field.id_for_label }}">Email</label></div>
+  <input type="email" id="{{ field.id_for_label }}" name="{{ field.html_name }}" value="{{ field.value|default_if_none:'' }}" required autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="you@hospital.org"{% if field.errors %} aria-invalid="true" aria-describedby="{{ field.id_for_label }}_error"{% endif %}>
+  {% if field.errors %}<div id="{{ field.id_for_label }}_error">{{ field.errors }}</div>{% endif %}
+</div>

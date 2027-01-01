@@ -1,8 +1,9 @@
 {% extends "base.html" %}
+{% load covers %}
 
 {% comment %}
-  The hero is the page here, edge to edge, so the browser chrome is told to
-  match it and the body class carries the same colour behind the scroll.
+  The top band runs edge to edge, so the browser chrome is told to match it and
+  the body class carries the same colour behind the scroll.
 {% endcomment %}
 {% block body_class %}is-landing{% endblock %}
 {% block content_class %} landing-flush{% endblock %}
@@ -10,24 +11,57 @@
 {% block theme_color_dark %}#123A4D{% endblock %}
 
 {% block content %}
-<div class="welcome-hero">
-  <div class="welcome-body">
-    <div class="welcome-mark">{% include "_logo.html" %}</div>
-    <h1>{{ SITE_NAME }}</h1>
-    <p class="lede">The week's research from the journals you actually read, summarised into a few lines you can scan on the ward.</p>
-    <ul>
-      <li>Pick your specialty and we preselect the journals that matter; add or drop any of them.</li>
-      <li>Every paper in your feed has a short AI summary of its abstract, covering what was asked, what was found and why it might matter.</li>
-      <li>New papers arrive nightly. Save the ones worth a second look for later.</li>
-    </ul>
+<div class="landing-hero{% if papers %} has-demo{% endif %}">
+  <div class="landing-inner">
+    <header class="landing-bar">
+      <span class="landing-brand">{% include "_logo.html" %}{{ SITE_NAME }}</span>
+      <a class="landing-signin" href="{% url 'account_login' %}">Sign in</a>
+    </header>
+    <div class="landing-columns">
+      <div class="landing-pitch">
+        <h1>This week's research, from the journals you read</h1>
+        <p class="landing-lede">Every paper comes with a short AI summary you can scan on the ward.</p>
+        <a class="btn btn-white btn-block" href="{% url 'account_signup' %}">Create an account</a>
+      </div>
+      {# Real papers and the real summaries, each opening its public page. #}
+      {% if papers %}
+      <section class="landing-demo" aria-label="Recent papers on {{ SITE_NAME }}">
+        {% for paper in papers %}
+        <article class="landing-paper">
+          <div class="card-header">
+            {% journal_cover paper.journal size=34 %}
+            <div class="card-source">
+              <div class="card-journal">{{ paper.journal.display_name }}</div>
+              <div class="card-date">{{ paper.feed_date }}</div>
+            </div>
+            {% if paper.is_rct %}<span class="badge">RCT</span>{% elif paper.summary.study_type %}<span class="badge">{{ paper.summary.study_type }}</span>{% endif %}
+          </div>
+          <h2 class="landing-paper-title"><a href="{% url 'paper_detail' paper.pmid %}">{{ paper.title }}</a></h2>
+          <p class="summary">{{ paper.summary.finding }}</p>
+          {% if forloop.first %}<p class="landing-so-what"><strong>So what:</strong> {{ paper.summary.so_what }}</p>{% endif %}
+        </article>
+        {% endfor %}
+      </section>
+      {% endif %}
+    </div>
   </div>
-  <div class="welcome-actions">
-    <a class="btn btn-white btn-block" href="{% url 'account_signup' %}">Create an account</a>
-    <a class="btn btn-outline-light btn-block" href="{% url 'account_login' %}">Log in</a>
+</div>
+
+<div class="landing-more landing-inner">
+  <div class="landing-facts">
+    <section>
+      <h2>Your journals</h2>
+      <p>Pick your specialty and we preselect the journals that matter. Add or drop any of them.</p>
+    </section>
+    <section>
+      <h2>A short note on every paper</h2>
+      <p>An AI summary of the abstract: what was asked, what was found and why it might matter.</p>
+    </section>
+    <section>
+      <h2>New papers every night</h2>
+      <p>Save the ones worth a second look for later.</p>
+    </section>
   </div>
-  <p class="welcome-fineprint">
-    Free while in beta. If you already get the weekly cardiology newsletter by email,
-    that keeps arriving unchanged — signing up here doesn't replace it yet.
-  </p>
+  <p class="landing-fineprint">Free while in beta. If you already get the weekly cardiology newsletter by email, it keeps arriving unchanged.</p>
 </div>
 {% endblock %}

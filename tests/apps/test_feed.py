@@ -10,6 +10,7 @@ from django.db import connection
 from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.accounts.models import UserJournalSubscription
 from apps.catalog.models import Journal, Specialty, SpecialtyJournal
@@ -218,7 +219,7 @@ def test_feed_view_query_count_is_bounded(client, user, circulation):
 
     session, user, profile (middleware), the feed page itself, the week-count
     aggregate behind the group headings, the UserPaperState lookup, the
-    UserPaperState insert, and the feed_last_viewed_at update. The ceiling keeps
+    feed_last_viewed_at update, and this week's featured picks. The ceiling keeps
     headroom for one more so a library upgrade doesn't fail the build
     spuriously; the properties that actually matter are asserted below.
 
@@ -1207,3 +1208,98 @@ def test_liked_view_pagination_fetches_the_liked_route(client, user, circulation
         resp = client.get(reverse("feed:liked"))
 
     assert b'hx-get="/feed/liked/?cursor=' in resp.content
+
+
+# ---------------------------------------------------------------- papers on the welcome page
+
+
+def test_welcome_page_shows_featured_papers_with_their_real_summaries(
+    client, circulation, cardiology
+):
+    week = week_start_for(date(2026, 7, 20))
+    featured = make_paper("1", journal=circulation, feed_date=date(2026, 7, 13))
+    make_paper("2", journal=circulation, feed_date=date(2026, 7, 20), is_priority_study=True)
+    feature(featured, cardiology, week_start=week)
+
+    response = client.get(reverse("landing"))
+
+    assert response.context["papers"] == [featured]
+    assert reverse("paper_detail", args=["1"]).encode() in response.content
+    assert b"so what" in response.content
+
+
+def test_welcome_page_falls_back_to_the_newest_priority_studies(client, circulation):
+    papers = [
+        make_paper(str(n), journal=circulation, feed_date=date(2026, 7, n), is_priority_study=True)
+        for n in (1, 2, 3)
+    ]
+    make_paper("9", journal=circulation, feed_date=date(2026, 7, 9))
+
+    response = client.get(reverse("landing"))
+    assert response.context["papers"] == [papers[2], papers[1]]
+
+
+def test_welcome_page_never_shows_a_hidden_external_or_unsummarised_paper(
+    client, circulation, cardiology
+):
+    day = date(2026, 7, 13)
+    hidden = make_paper("1", journal=circulation, feed_date=day, is_visible=False)
+    feature(hidden, cardiology, week_start=week_start_for(date(2026, 7, 20)))
+    make_paper("2", journal=circulation, feed_date=day, is_priority_study=True, is_external=True)
+    make_paper(
+        "3",
+        journal=circulation,
+        feed_date=day,
+        is_priority_study=True,
+        summary_status=Paper.SummaryStatus.FAILED,
+    )
+
+    response = client.get(reverse("landing"))
+    assert response.context["papers"] == []
+    assert b"landing-demo" not in response.content
+    assert b"Create an account" in response.content
+
+
+# ---------------------------------------------------------------- featured beside the feed
+
+
+def test_this_weeks_picks_sit_beside_the_feed(client, user, circulation, cardiology):
+    subscribe(user, circulation)
+    this_week = week_start_for(timezone.localdate())
+    current = make_paper("1", journal=circulation, feed_date=this_week - timedelta(days=3))
+    older = make_paper("2", journal=circulation, feed_date=this_week - timedelta(days=10))
+    feature(current, cardiology, week_start=this_week)
+    feature(older, cardiology, week_start=this_week - timedelta(days=7))
+
+    assert services.featured_this_week(user) == [current]
+
+    client.force_login(user)
+    assert b"Featured this week</h2>" in client.get(reverse("feed:list")).content
+    # The Featured tab already is this list, and later pages only bring cards.
+    for resp in (
+        client.get(reverse("feed:list"), {"tab": "featured"}),
+        client.get(reverse("feed:list"), headers={"HX-Request": "true"}),
+    ):
+        assert b"Featured this week</h2>" not in resp.content
+
+
+def test_picks_beside_the_feed_respect_journals_and_dismissals(user, circulation, nejm, cardiology):
+    subscribe(user, circulation)
+    this_week = week_start_for(timezone.localdate())
+    dismissed = make_paper("1", journal=circulation, feed_date=this_week)
+    unfollowed = make_paper("2", journal=nejm, feed_date=this_week)
+    feature(dismissed, cardiology, week_start=this_week)
+    FeaturedPaper.objects.create(
+        paper=unfollowed, specialty=cardiology, week_start=this_week, rank=2, score=0.5
+    )
+    UserPaperState.objects.create(user=user, paper=dismissed, dismissed_at=timezone.now())
+
+    assert services.featured_this_week(user) == []
+
+
+def test_no_picks_means_no_second_column(client, user, circulation):
+    subscribe(user, circulation)
+    make_paper("1", journal=circulation, feed_date=date(2026, 7, 20))
+    client.force_login(user)
+    body = client.get(reverse("feed:list")).content
+    assert b"has-rail" not in body

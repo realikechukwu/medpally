@@ -1,0 +1,23 @@
+{% extends "account/base_entrance.html" %}
+
+{% block head_title %}Sign in to {{ SITE_NAME }}{% endblock head_title %}
+
+{% block content %}
+<h1>Sign in to {{ SITE_NAME }}</h1>
+<p class="entrance-lede">This week's papers are ready to read.</p>
+
+{% include "socialaccount/snippets/provider_list.html" with process="login" google_label="Continue with" %}
+<div class="auth-divider"><span>or use your email</span></div>
+
+<form method="post" action="{% url 'account_login' %}">
+  {% csrf_token %}
+  {{ redirect_field }}
+  {% if form.non_field_errors %}<div class="auth-error" role="alert">{{ form.non_field_errors }}</div>{% endif %}
+  {% include "account/_email_field.html" with field=form.login %}
+  {% url 'account_reset_password' as reset_url %}
+  {% include "account/_password_field.html" with field=form.password autocomplete="current-password" placeholder="Your password" %}
+  <button type="submit">Sign in</button>
+</form>
+
+<p class="auth-switch">New to {{ SITE_NAME }}? <a href="{{ signup_url }}">Create an account</a></p>
+{% endblock content %}

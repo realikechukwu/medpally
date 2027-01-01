@@ -17,14 +17,14 @@ from apps.catalog.models import Journal
 register = template.Library()
 
 # Long abbreviations need to shrink to stay inside the tile.
-_SIZE_STEPS = ((6, 30), (10, 22), (14, 17), (20, 13))
+_SIZE_STEPS = ((4, 30), (6, 23), (10, 17), (14, 12), (20, 9))
 
 
 def _font_size(text: str) -> int:
     for max_len, size in _SIZE_STEPS:
         if len(text) <= max_len:
             return size
-    return 11
+    return 7
 
 
 @register.simple_tag

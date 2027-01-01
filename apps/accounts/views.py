@@ -13,6 +13,7 @@ from allauth.account.internal.flows.email_verification import (
     send_verification_email_to_address,
 )
 from allauth.account.models import EmailAddress
+from allauth.socialaccount.models import SocialAccount
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
@@ -28,6 +29,7 @@ from apps.common.context_processors import initials
 
 from . import services
 from .forms import FrequencyForm, JournalsForm, ProfileForm
+from .models import Profile
 
 
 def _settings_shell(is_onboarding: bool, title: str) -> dict[str, str]:
@@ -235,35 +237,76 @@ def frequency_step(request: HttpRequest, is_onboarding: bool = True) -> HttpResp
     )
 
 
+#: How each frequency reads at the end of the Account page's sentence.
+FREQUENCY_PHRASES = {
+    Profile.UpdateFrequency.DAILY: "every day",
+    Profile.UpdateFrequency.EVERY_3_DAYS: "every few days",
+    Profile.UpdateFrequency.WEEKLY: "every week",
+}
+
+
+def _account_editor(request: HttpRequest, editing: str) -> dict[str, object]:
+    """What the editor opened from the Account sentence needs to draw itself.
+
+    The forms post to the settings pages, which own validation and saving, so
+    a rejected save lands on the full page with its errors rather than here.
+    """
+    profile = request.user.profile
+    if editing == "journals":
+        active_ids = set(
+            request.user.journal_subscriptions.filter(
+                is_active=True, journal__is_active=True
+            ).values_list("journal_id", flat=True)
+        )
+        return {
+            "form": JournalsForm(initial={"journals": active_ids}),
+            "groups": _grouped_journals(profile.specialty),
+            "active_ids": active_ids,
+            "selected_count": len(active_ids),
+        }
+    if editing == "specialty":
+        return {"form": ProfileForm(instance=profile)}
+    return {"form": FrequencyForm(instance=profile)}
+
+
 @login_required
 def account(request: HttpRequest) -> HttpResponse:
+    """The Account screen: one sentence that says what the reader gets.
+
+    Each highlighted part is a link to ?edit=…, which draws this same page with
+    that part's editor open. That keeps it working without JavaScript.
+    """
     profile = request.user.profile
-    active_journals = list(
-        Journal.objects.filter(
-            is_active=True,
-            subscriptions__user=request.user,
-            subscriptions__is_active=True,
-        ).order_by("display_name")
-    )
-    journal_count = len(active_journals)
-    preview_names = [journal.short_name or journal.display_name for journal in active_journals[:3]]
-    journal_preview = ", ".join(preview_names)
-    if journal_count > len(preview_names):
-        journal_preview = f"{journal_preview} +{journal_count - len(preview_names)} more"
+    journal_count = Journal.objects.filter(
+        is_active=True,
+        subscriptions__user=request.user,
+        subscriptions__is_active=True,
+    ).count()
     email_verified = EmailAddress.objects.filter(
         user=request.user, email=request.user.email, verified=True
     ).exists()
+    google = SocialAccount.objects.filter(user=request.user, provider="google").first()
+
+    editing = request.GET.get("edit", "")
+    if editing not in {"journals", "specialty", "frequency"}:
+        editing = ""
     return render(
         request,
         "accounts/account.html",
         {
             "profile": profile,
             "journal_count": journal_count,
-            "journal_preview": journal_preview,
+            "frequency_phrase": FREQUENCY_PHRASES[
+                Profile.UpdateFrequency(profile.update_frequency)
+            ],
             "email_verified": email_verified,
+            "google": google,
+            "google_email": google.extra_data.get("email", "") if google else "",
+            "editing": editing,
             "initials": initials(profile.full_name, request.user.email),
             "bar_title": "Account",
             "active_tab": "account",
+            **(_account_editor(request, editing) if editing else {}),
         },
     )
 

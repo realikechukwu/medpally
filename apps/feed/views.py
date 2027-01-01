@@ -125,6 +125,10 @@ def feed_list(request: HttpRequest) -> HttpResponse:
         "is_first_page": not filters.cursor,
         **_empty_state(filters, profile),
     }
+    # Beside the feed on a wide screen. The Featured tab already is this list,
+    # and later pages only bring cards.
+    if not _is_htmx(request) and filters.tab != "featured":
+        context["featured_papers"] = services.featured_this_week(request.user)
     template = "feed/_cards.html" if _is_htmx(request) else "feed/list.html"
     return render(request, template, context)
 

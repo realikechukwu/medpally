@@ -19,6 +19,7 @@ from typing import Any
 from django.conf import settings
 from django.db.models import Count, DateField, Exists, OuterRef, Q, QuerySet, Subquery
 from django.db.models.functions import TruncWeek
+from django.utils import timezone
 
 from apps.accounts.models import User, UserJournalSubscription
 from apps.papers.models import Paper, PaperSpecialty
@@ -66,6 +67,29 @@ def feed_queryset(user: User) -> QuerySet[Paper]:
         )
         qs = qs.annotate(is_featured=Exists(featured))
     return qs
+
+
+def featured_this_week(user: User, *, limit: int = 3) -> list[Paper]:
+    """This week's picks for the reader's specialty, strongest first. One query.
+
+    Only the current week counts, because the heading says "this week": until
+    Monday's selection has run there is nothing to show. Going through
+    feed_queryset keeps out journals the reader doesn't follow and papers they
+    have dismissed, as the Featured tab does.
+    """
+    specialty_id = user.profile.specialty_id
+    if not specialty_id:
+        return []
+    picks = (
+        FeaturedPaper.objects.filter(
+            specialty_id=specialty_id,
+            week_start=week_start_for(timezone.localdate()),
+            paper__in=feed_queryset(user).values("pk"),
+        )
+        .select_related("paper__journal")
+        .order_by("rank")[:limit]
+    )
+    return [pick.paper for pick in picks]
 
 
 def exclude_seen(qs: QuerySet[Paper], user: User) -> QuerySet[Paper]:

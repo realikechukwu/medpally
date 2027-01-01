@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.views.decorators.cache import cache_control
 
 from apps.common.find import latest_listings
+from apps.feed.featured import showcase_papers
 
 
 def landing(request: HttpRequest) -> HttpResponse:
@@ -21,7 +22,7 @@ def landing(request: HttpRequest) -> HttpResponse:
     """
     if request.user.is_authenticated:
         return redirect("feed:list")
-    return render(request, "landing.html")
+    return render(request, "landing.html", {"papers": showcase_papers()})
 
 
 # ---------------------------------------------------------------- public marketing site
@@ -74,7 +75,7 @@ def marketing_server_error(request: HttpRequest) -> HttpResponse:
 # ---------------------------------------------------------------- installable app
 
 # Kept in step with the PRECACHE list in templates/pwa/sw.js.
-PRECACHED_ASSETS = ("css/app.css", "js/app.js", "js/htmx.min.js")
+PRECACHED_ASSETS = ("css/app.css", "fonts/CalSansVF.woff2", "js/app.js", "js/htmx.min.js")
 
 
 def manifest(request: HttpRequest) -> HttpResponse:

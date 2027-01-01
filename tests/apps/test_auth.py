@@ -33,7 +33,6 @@ def test_signup_creates_an_account_and_starts_onboarding(client):
         {
             "email": "newdoctor@example.com",
             "password1": "a-perfectly-fine-password-42",
-            "password2": "a-perfectly-fine-password-42",
         },
         follow=True,
     )
@@ -55,7 +54,6 @@ def test_signup_rejects_a_duplicate_email(client):
         {
             "email": "taken@example.com",
             "password1": "a-perfectly-fine-password-42",
-            "password2": "a-perfectly-fine-password-42",
         },
     )
     assert User.objects.filter(email="taken@example.com").count() == 1
@@ -101,3 +99,39 @@ def test_auth_pages_inherit_our_base_template(client, url_name):
     """
     resp = client.get(reverse(url_name))
     assert b"js/htmx" in resp.content, "not rendering through our base.html"
+
+
+def test_signup_asks_for_the_password_once(client):
+    body = client.get(reverse("account_signup")).content.decode()
+    assert 'name="password1"' in body
+    assert 'name="password2"' not in body
+    assert "data-show-password" in body
+
+
+def test_signup_says_what_is_wrong_beside_the_field(client):
+    resp = client.post(
+        reverse("account_signup"), {"email": "newdoctor@example.com", "password1": "short"}
+    )
+    body = resp.content.decode()
+    assert 'aria-describedby="id_password1_error"' in body
+    assert "at least 8 characters" in body
+    # What they typed survives, except the password.
+    assert 'value="newdoctor@example.com"' in body
+    assert 'value="short"' not in body
+
+
+def test_failed_login_explains_itself_and_keeps_the_email(client):
+    resp = client.post(
+        reverse("account_login"), {"login": "reader@example.com", "password": "wrong-one"}
+    )
+    body = resp.content.decode()
+    assert 'role="alert"' in body
+    assert "That email and password don&#x27;t match." in body
+    assert 'value="reader@example.com"' in body
+
+
+def test_sign_in_carries_the_page_the_reader_was_heading_for(client):
+    """Through both the form and the link across to creating an account."""
+    body = client.get(reverse("account_login"), {"next": "/p/123/"}).content.decode()
+    assert '<input type="hidden" name="next" value="/p/123/"' in body
+    assert "/accounts/signup/?next=%2Fp%2F123%2F" in body

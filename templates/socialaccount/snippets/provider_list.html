@@ -17,7 +17,7 @@
         <path fill="#FBBC05" d="M3.97 10.72A5.41 5.41 0 0 1 3.68 9c0-.6.1-1.18.28-1.72V4.95H.96A9 9 0 0 0 0 9c0 1.45.35 2.83.96 4.05l3.01-2.33z"/>
         <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.59A9 9 0 0 0 9 0 9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58z"/>
       </svg>
-      Continue with {{ provider.name }}
+      {{ google_label|default:"Continue with" }} {{ provider.name }}
     </button>
   </form>
   {% else %}
@@ -31,7 +31,7 @@
       <path fill="#FBBC05" d="M3.97 10.72A5.41 5.41 0 0 1 3.68 9c0-.6.1-1.18.28-1.72V4.95H.96A9 9 0 0 0 0 9c0 1.45.35 2.83.96 4.05l3.01-2.33z"/>
       <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.59A9 9 0 0 0 9 0 9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58z"/>
     </svg>
-    Continue with {{ provider.name }} <span class="provider-coming-soon">Coming soon</span>
+    {{ google_label|default:"Continue with" }} {{ provider.name }} <span class="provider-coming-soon">Coming soon</span>
     </button>
   </div>
   {% endif %}

@@ -12,7 +12,7 @@
     data-week-toggle="{{ group.week_start|date:'Y-m-d' }}"
     aria-expanded="{{ group.is_open|yesno:'true,false' }}"
     aria-label="Week of {{ group.week_start|date:'j F Y' }}, {{ group.total }} paper{{ group.total|pluralize }}">
-    <span class="week-label">Week of {{ group.week_start|date:"j M" }}</span>
+    <span class="week-label">Week of {{ group.week_start|date:"j F" }}</span>
     {# Bracketed: "Week of 27 Jul 11" reads as a date with a stray number. #}
     <span class="week-count">({{ group.total }})</span>
     <svg class="week-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>

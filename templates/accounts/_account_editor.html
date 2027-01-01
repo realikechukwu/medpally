@@ -1,0 +1,45 @@
+{% comment %}
+  One editor at a time, opened from the Account sentence. Each form posts to the
+  matching settings page, which saves it and sends the reader back here.
+{% endcomment %}
+<section class="account-panel" aria-labelledby="account-panel-title">
+  {% if editing == "journals" %}
+  <h2 class="account-panel-title" id="account-panel-title" tabindex="-1" data-editor-title>Journals</h2>
+  <form method="post" action="{% url 'accounts:settings_journals' %}" class="journal-picker-form" data-app-submit data-cache-invalidate="account feed journals">
+    {% csrf_token %}
+    {% include "accounts/_journal_picker.html" %}
+    <div class="form-status" data-form-status role="status" aria-live="polite"></div>
+    <div class="account-panel-actions">
+      <button type="submit" class="btn btn-primary" data-pending-label="Saving…"><span data-journal-save-label>Save {{ selected_count }} journal{{ selected_count|pluralize }}</span></button>
+      <a data-app-nav="replace" class="btn" href="{{ account_url }}">Cancel</a>
+    </div>
+  </form>
+
+  {% elif editing == "specialty" %}
+  <h2 class="account-panel-title" id="account-panel-title" tabindex="-1" data-editor-title>Specialty</h2>
+  <form method="post" action="{% url 'accounts:settings_profile' %}" data-app-submit data-cache-invalidate="account feed journals profile">
+    {% csrf_token %}
+    {{ form.full_name.as_hidden }}{{ form.workplace.as_hidden }}
+    {% include "accounts/_specialty_choices.html" %}
+    <p class="account-panel-note">Changing this adds the journals we recommend for it. The ones you follow now stay.</p>
+    <div class="form-status" data-form-status role="status" aria-live="polite"></div>
+    <div class="account-panel-actions">
+      <button type="submit" class="btn btn-primary" data-pending-label="Saving…">Save specialty</button>
+      <a data-app-nav="replace" class="btn" href="{{ account_url }}">Cancel</a>
+    </div>
+  </form>
+
+  {% else %}
+  <h2 class="account-panel-title" id="account-panel-title" tabindex="-1" data-editor-title>Roundup</h2>
+  <form method="post" action="{% url 'accounts:settings_notifications' %}" data-app-submit data-cache-invalidate="account notifications">
+    {% csrf_token %}
+    {% include "accounts/_frequency_choices.html" %}
+    <p class="account-panel-note">We'll use this once roundup emails start.</p>
+    <div class="form-status" data-form-status role="status" aria-live="polite"></div>
+    <div class="account-panel-actions">
+      <button type="submit" class="btn btn-primary" data-pending-label="Saving…">Save roundup</button>
+      <a data-app-nav="replace" class="btn" href="{{ account_url }}">Cancel</a>
+    </div>
+  </form>
+  {% endif %}
+</section>
