@@ -1,0 +1,41 @@
+name: Keep schedules alive
+
+# GitHub disables every scheduled workflow in a public repository after 60 days
+# without repository activity. That happened in December 2026: ingestion and the
+# freshness alarm stopped together, so nothing reported it.
+#
+# This adds an empty commit to main once the last one is 45 days old. Checked
+# weekly, so it acts by day 52 at the latest. If the push is refused the job
+# fails, and GitHub emails the owner while the schedules are still running.
+#
+# Commits pushed with GITHUB_TOKEN do not trigger other workflows, so this never
+# causes a deploy.
+on:
+  schedule:
+    - cron: "30 6 * * 3"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Commit if main has been quiet for 45 days
+        run: |
+          age_days=$(( ($(date +%s) - $(git log -1 --format=%ct)) / 86400 ))
+          echo "Last commit on main is ${age_days} days old."
+          if [ "$age_days" -lt 45 ]; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --allow-empty -m "chore: keep scheduled workflows enabled"
+          git push origin HEAD:main
