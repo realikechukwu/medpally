@@ -22,6 +22,7 @@ ALLOWED_PREFIXES = (
     "/onboarding/",
     "/accounts/",
     "/feed/",
+    "/notifications/",
     "/static/",
     "/admin/",
     "/healthz",

@@ -6,8 +6,11 @@
 <h1>Create your account</h1>
 <p class="entrance-lede">Next you'll pick a specialty and we'll suggest the journals to follow.</p>
 
+{# Google refuses to sign anyone in from inside an app. #}
+{% if not NATIVE_APP %}
 {% include "socialaccount/snippets/provider_list.html" with process="login" google_label="Sign up with" %}
 <div class="auth-divider"><span>or use your email</span></div>
+{% endif %}
 
 <form method="post" action="{% url 'account_signup' %}">
   {% csrf_token %}

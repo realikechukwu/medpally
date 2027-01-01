@@ -1,0 +1,10 @@
+[Unit]
+Description=MedPally weekly featured papers and notifications
+Requires=docker.service
+After=docker.service network-online.target medpally.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/medpally/deploy/oracle/weekly-featured.sh
+TimeoutStartSec=45min

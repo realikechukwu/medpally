@@ -59,6 +59,7 @@ LOCAL_APPS = [
     "apps.papers",
     "apps.feed",
     "apps.ingestion",
+    "apps.notifications",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -216,6 +217,18 @@ DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="MedPally <noreply@medpal
 # workers of two threads do not have many to spare, and nothing about signup
 # should wait on Brevo for longer than a reader will.
 EMAIL_TIMEOUT = env.int("EMAIL_TIMEOUT", default=10)
+
+# ---------------------------------------------------------------- iPhone notifications
+#
+# A push signing key from the Apple Developer account. The key itself is the
+# contents of the .p8 file, with its line breaks written as \n so it fits on
+# one line of an env file. Empty means the send command refuses to run.
+
+APNS_KEY = env("APNS_KEY", default="").replace("\\n", "\n")
+APNS_KEY_ID = env("APNS_KEY_ID", default="")
+APNS_TEAM_ID = env("APNS_TEAM_ID", default="")
+# The app's bundle identifier.
+APNS_TOPIC = env("APNS_TOPIC", default="com.medpally.app")
 
 # ---------------------------------------------------------------- engine
 

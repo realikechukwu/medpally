@@ -1296,6 +1296,7 @@ function applyAppearance(choice) {
     meta.media = automatic ? "(prefers-color-scheme: " + own + ")" : own === choice ? "all" : "not all";
   });
   syncAppearanceControl();
+  reportNativeScreen();
 }
 
 function initAppearance() {
@@ -1338,6 +1339,68 @@ function initServiceWorker() {
   });
 }
 
+// ---------------------------------------------------------------- iPhone app
+//
+// The iPhone app shows these pages in a web view under its own tab bar. The
+// page tells it which tab is on screen, and it asks the page to change tab or
+// open a notification, so both share the one navigation stack above.
+function tellNativeApp(message) {
+  var handlers = window.webkit && window.webkit.messageHandlers;
+  if (handlers && handlers.medpally) handlers.medpally.postMessage(message);
+}
+
+function reportNativeScreen() {
+  if (!document.documentElement.hasAttribute("data-native-app")) return;
+  var active = document.querySelector("#bottom-nav a.is-active");
+  tellNativeApp({
+    type: "screen",
+    tab: active ? active.getAttribute("href") : "",
+    signedIn: Boolean(navigationScope()),
+    appearance: currentAppearance(),
+  });
+}
+
+function initNativeApp() {
+  if (!document.documentElement.hasAttribute("data-native-app")) return;
+  reportNativeScreen();
+  document.addEventListener("medpally:page-change", reportNativeScreen);
+  // Saving and liking are the two taps worth feeling.
+  document.addEventListener("htmx:beforeRequest", function (event) {
+    var path = event.detail.requestConfig ? event.detail.requestConfig.path : "";
+    if (/\/(save|like)\/$/.test(path)) tellNativeApp({ type: "haptic" });
+  });
+  document.addEventListener("submit", function (event) {
+    if (event.target.closest("[data-native-notifications]")) {
+      tellNativeApp({ type: "notifications" });
+    }
+  });
+
+  window.medpallyNative = {
+    // The same as a tap on the page's own tab: a second tap pops, then scrolls up.
+    openTab: function (path) {
+      var link = document.querySelector('#bottom-nav a[href="' + path + '"]');
+      if (link) link.click();
+      else window.location.assign(path);
+    },
+    openPath: function (path) {
+      var url = new URL(path, window.location.origin);
+      if (url.origin !== window.location.origin) return;
+      navigateTo(url, { mode: "push", isTab: true });
+    },
+    registerDevice: async function (token, environment) {
+      var csrf = document.querySelector('meta[name="csrf-token"]');
+      if (!csrf) return false;
+      var response = await window.fetch("/notifications/devices/", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "X-CSRFToken": csrf.content },
+        body: new URLSearchParams({ token: token, environment: environment }),
+      });
+      return response.status === 204;
+    },
+  };
+}
+
 document.addEventListener("DOMContentLoaded", function () {
   initBarTitle();
   initJournalGroupToggles();
@@ -1354,4 +1417,5 @@ document.addEventListener("DOMContentLoaded", function () {
   initTabNavigation();
   initAppFormSubmissions();
   initServiceWorker();
+  initNativeApp();
 });

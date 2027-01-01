@@ -10,6 +10,7 @@ urlpatterns = [
     path("", landing, name="landing"),
     path("", include("apps.accounts.urls")),
     path("feed/", include("apps.feed.urls")),
+    path("notifications/", include("apps.notifications.urls")),
     path("p/<str:pmid>/", paper_detail, name="paper_detail"),
     path("healthz", healthz, name="healthz"),
     # A service worker only controls pages at or below its own path, so this

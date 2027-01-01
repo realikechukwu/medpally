@@ -92,6 +92,8 @@ class Profile(models.Model):
     update_frequency = models.CharField(
         max_length=15, choices=UpdateFrequency.choices, default=UpdateFrequency.WEEKLY
     )
+    # Only heard by readers with the iPhone app signed in.
+    notify_featured = models.BooleanField(default=True)
     timezone = models.CharField(max_length=50, default="Europe/London")
 
     onboarding_completed_at = models.DateTimeField(null=True, blank=True)

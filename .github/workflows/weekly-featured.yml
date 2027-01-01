@@ -1,5 +1,9 @@
 name: Weekly featured
 
+# The fallback for deploy/oracle/medpally-weekly-featured.timer, which does this
+# at a dependable time. Whichever runs second finds the week already picked and
+# its readers already notified, and changes nothing.
+
 # Runs after Monday's nightly ingestion (03:00 UTC), because the week it scores
 # is the one that just finished: gather_candidates takes papers with a feed_date
 # in the seven days before week_start.
@@ -32,6 +36,9 @@ jobs:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       DB_CONN_MAX_AGE: "0"
       SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+      APNS_KEY: ${{ secrets.APNS_KEY }}
+      APNS_KEY_ID: ${{ secrets.APNS_KEY_ID }}
+      APNS_TEAM_ID: ${{ secrets.APNS_TEAM_ID }}
 
     steps:
       - uses: actions/checkout@v4
@@ -49,4 +56,11 @@ jobs:
       # --explain puts each pick's score breakdown in the run log, which is the
       # only place to see why a specialty came back with nothing.
       - name: Select this week's featured papers
-        run: uv run python manage.py select_featured --explain
+        # A manual run picks again, which is the point of starting one by hand.
+        run: >-
+          uv run python manage.py select_featured --explain
+          ${{ github.event_name == 'schedule' && '--if-missing' || '' }}
+
+      - name: Notify iPhones
+        if: ${{ env.APNS_KEY != '' }}
+        run: uv run python manage.py send_featured_notifications

@@ -17,6 +17,8 @@ dependencies = [
     "requests>=2.32",
     "PyYAML>=6.0",
     "sentry-sdk[django]>=2.20",
+    "httpx[http2]>=0.28",
+    "pyjwt[crypto]>=2.10",
 ]
 
 [dependency-groups]

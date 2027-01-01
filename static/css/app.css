@@ -1048,6 +1048,10 @@ body:not(.has-app-chrome) .toast { bottom: calc(24px + env(safe-area-inset-botto
   box-shadow: 0 -0.5px 0 var(--separator);
   view-transition-name: tab-bar;
 }
+/* The iPhone app draws its own tab bar and reports its height as safe area. */
+html[data-native-app] { --tab-bar-height: 0px; -webkit-touch-callout: none; }
+html[data-native-app] .bottom-nav { display: none; }
+
 .bottom-nav-inner {
   display: flex; max-width: var(--content-width); height: var(--tab-bar-height); margin: 0 auto;
   padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px);

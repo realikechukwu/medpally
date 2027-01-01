@@ -1,5 +1,5 @@
 {% load static %}<!doctype html>
-<html lang="en" class="app"{% if APPEARANCE == "light" or APPEARANCE == "dark" %} data-appearance="{{ APPEARANCE }}"{% endif %}>
+<html lang="en" class="app"{% if APPEARANCE == "light" or APPEARANCE == "dark" %} data-appearance="{{ APPEARANCE }}"{% endif %}{% if NATIVE_APP %} data-native-app{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -14,6 +14,9 @@
 
   {# Keeps iPhones from underlining emails and numbers as if they were links. #}
   <meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
+
+  {# The iPhone app reports its notification token with this. #}
+  {% if NATIVE_APP and request.user.is_authenticated %}<meta name="csrf-token" content="{{ csrf_token }}">{% endif %}
 
   <link rel="manifest" href="{% url 'manifest' %}">
   <link rel="icon" href="{% static 'img/brand/favicon.ico' %}" sizes="32x32">

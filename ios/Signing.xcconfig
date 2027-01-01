@@ -1,0 +1,3 @@
+// The Marlo Solutions team ID goes in Signing.local.xcconfig, which git ignores:
+//   DEVELOPMENT_TEAM = XXXXXXXXXX
+#include? "Signing.local.xcconfig"

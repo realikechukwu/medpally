@@ -59,10 +59,30 @@
       </form>
     </section>
 
+    {% if NATIVE_APP %}
+    <section class="account-section" aria-labelledby="notifications-title">
+      <h2 class="account-section-title" id="notifications-title">Notifications</h2>
+      <div class="account-rows">
+        <div class="account-row account-line">
+          <div class="account-row-copy">
+            <div class="account-row-label">Weekly featured papers</div>
+            <div class="account-row-detail">{% if profile.notify_featured %}On, every Monday{% else %}Off{% endif %}</div>
+          </div>
+          {# Turning it on also lets the app ask for, or point to, iOS's own permission. #}
+          <form method="post" action="{% url 'notifications:set_featured' %}" data-app-submit data-cache-invalidate="account"{% if not profile.notify_featured %} data-native-notifications{% endif %}>
+            {% csrf_token %}
+            <input type="hidden" name="notify_featured" value="{% if profile.notify_featured %}off{% else %}on{% endif %}">
+            <button type="submit" class="account-action" aria-label="Turn weekly featured papers {% if profile.notify_featured %}off{% else %}on{% endif %}">Turn {% if profile.notify_featured %}off{% else %}on{% endif %}</button>
+          </form>
+        </div>
+      </div>
+    </section>
+    {% endif %}
+
     <section class="account-section" aria-labelledby="signing-in-title">
       <h2 class="account-section-title" id="signing-in-title">Signing in</h2>
       <div class="account-rows">
-        {% if google or GOOGLE_OAUTH_ENABLED %}
+        {% if google or GOOGLE_OAUTH_ENABLED and not NATIVE_APP %}
         <div class="account-row account-line">
           <div class="account-row-label">Google</div>
           {% if google %}

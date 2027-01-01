@@ -11,6 +11,7 @@ The application is cardiology-first, but specialties are catalogue data rather t
 ```text
 apps/       Django product apps and management commands
 config/     Django settings and URL/WSGI configuration
+ios/        The iPhone app, and how to release it
 engine/     Framework-independent PubMed, relevance, classification, and AI logic
 templates/  Server-rendered Django templates
 static/     CSS, JavaScript, vendored htmx, and the brand artwork

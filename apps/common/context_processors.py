@@ -13,6 +13,15 @@ def appearance(request: HttpRequest) -> str:
     return value if value in {"light", "dark"} else "automatic"
 
 
+# The iPhone app adds this to its user agent. It has its own tab bar, and
+# Google refuses to sign anyone in from inside an app's web view.
+NATIVE_APP_MARKER = "MedPallyApp/"
+
+
+def is_native_app(request: HttpRequest) -> bool:
+    return NATIVE_APP_MARKER in request.headers.get("User-Agent", "")
+
+
 def initials(full_name: str, email: str) -> str:
     basis = full_name.strip() or email
     words = [w for w in basis.split() if w]
@@ -30,6 +39,7 @@ def site(request: HttpRequest) -> dict[str, Any]:
         "FIND_BASE_URL": settings.FIND_BASE_URL,
         "AI_CARDIO_BASE_URL": settings.AI_CARDIO_BASE_URL,
         "GOOGLE_OAUTH_ENABLED": settings.GOOGLE_OAUTH_ENABLED,
+        "NATIVE_APP": is_native_app(request),
     }
     user = getattr(request, "user", None)
     if user is not None and user.is_authenticated:

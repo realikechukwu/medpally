@@ -15,3 +15,5 @@ __pycache__
 deploy/oracle/.env
 tests
 
+ios
+*.p8

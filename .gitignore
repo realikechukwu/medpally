@@ -29,3 +29,9 @@ scratch/
 # repository. Note this only stops future commits — the versions already in
 # history stay readable until that history is rewritten.
 docs/
+
+# iPhone app
+xcuserdata/
+ios/build/
+ios/Signing.local.xcconfig
+*.p8

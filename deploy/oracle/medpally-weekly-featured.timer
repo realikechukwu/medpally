@@ -1,0 +1,10 @@
+[Unit]
+Description=Run MedPally weekly featured papers on Monday mornings
+
+[Timer]
+# Ingestion and summaries take a few minutes, so phones hear at about 07:30.
+OnCalendar=Mon *-*-* 07:25:00 Europe/London
+Persistent=true
+
+[Install]
+WantedBy=timers.target
