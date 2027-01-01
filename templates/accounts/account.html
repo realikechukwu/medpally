@@ -15,7 +15,7 @@
   {# Each highlighted part opens its editor on this page; again closes it. #}
   <section aria-label="What you follow">
     <p class="account-sentence">You follow <a data-app-nav="replace" class="sentence-edit" href="{{ account_url }}{% if editing != 'journals' %}?edit=journals{% endif %}" aria-expanded="{% if editing == 'journals' %}true{% else %}false{% endif %}">{{ journal_count|default:"no" }} journal{{ journal_count|pluralize }}</a>{% if profile.specialty %} in <a data-app-nav="replace" class="sentence-edit" href="{{ account_url }}{% if editing != 'specialty' %}?edit=specialty{% endif %}" aria-expanded="{% if editing == 'specialty' %}true{% else %}false{% endif %}">{{ profile.specialty.name|lower }}</a>{% else %}, have <a data-app-nav="replace" class="sentence-edit" href="{{ account_url }}{% if editing != 'specialty' %}?edit=specialty{% endif %}" aria-expanded="{% if editing == 'specialty' %}true{% else %}false{% endif %}">no specialty set</a>{% endif %} and want a roundup <a data-app-nav="replace" class="sentence-edit" href="{{ account_url }}{% if editing != 'frequency' %}?edit=frequency{% endif %}" aria-expanded="{% if editing == 'frequency' %}true{% else %}false{% endif %}">{{ frequency_phrase }}</a>.</p>
-    <p class="account-hint">Select a highlighted part to change it. Emails are coming soon. Your feed updates every night either way.</p>
+    <p class="account-hint"><span class="hint-sentence"><span class="hint-touch">Tap</span><span class="hint-pointer">Select</span> any highlight to change it.</span> <span class="hint-sentence">Your feed updates nightly.</span></p>
   </section>
 
   {% if editing %}{% include "accounts/_account_editor.html" %}{% endif %}
@@ -94,6 +94,12 @@
       </form>
       <a href="{% url 'accounts:delete_account_confirm' %}" class="account-delete">Delete account</a>
     </div>
+
+    <nav class="account-legal" aria-label="Legal and contact">
+      <a href="{{ MARKETING_BASE_URL }}/privacy/">Privacy</a>
+      <a href="{{ MARKETING_BASE_URL }}/terms/">Terms</a>
+      <a href="mailto:hello@marlosolutions.com">Email us</a>
+    </nav>
   </div>
 </div>
 {% endblock %}

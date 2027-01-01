@@ -1,4 +1,4 @@
-"""Light, dark or automatic: the switch on the Account page."""
+"""The Account page: the light, dark or automatic switch, and its closing links."""
 
 from __future__ import annotations
 
@@ -58,6 +58,14 @@ def test_unknown_choices_and_tampered_cookies_are_ignored(client, reader):
     assert client.post(URL, {"appearance": "sepia"}).status_code == 400
     client.cookies["appearance"] = '"><script>'
     assert "data-appearance" not in _html_tag(client)
+
+
+def test_account_page_ends_with_legal_and_contact_links(client, reader):
+    body = client.get(reverse("accounts:account")).content.decode()
+    assert f'href="{settings.MARKETING_BASE_URL}/privacy/">Privacy</a>' in body
+    assert f'href="{settings.MARKETING_BASE_URL}/terms/">Terms</a>' in body
+    assert 'href="mailto:hello@marlosolutions.com">Email us</a>' in body
+    assert "Emails are coming soon" not in body
 
 
 def test_both_dark_palettes_are_the_same():

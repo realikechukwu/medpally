@@ -770,6 +770,14 @@ a.inset-row:active, button.inset-row:active, label.inset-row:active { background
 }
 .sentence-edit[aria-expanded="true"] { background: var(--tint-fill); border-color: var(--tint-fill); color: #fff; }
 .account-hint { margin: 10px 0 0; color: var(--label-body); font-size: 14px; line-height: 1.45; }
+/* Wraps between the sentences, not inside one. */
+.hint-sentence { display: inline-block; }
+/* "Tap" on a touch screen, "Select" with a mouse. */
+.hint-pointer { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .hint-touch { display: none; }
+  .hint-pointer { display: inline; }
+}
 
 .account-rows { border-bottom: 1px solid var(--separator); }
 .account-person { display: flex; align-items: center; gap: 14px; padding: 4px 0 0; }
@@ -806,7 +814,15 @@ a.inset-row:active, button.inset-row:active, label.inset-row:active { background
   display: inline-flex; align-items: center; align-self: center; min-height: 44px; padding: 0 12px;
   color: var(--label-body); font-size: 14px;
 }
-@media (hover: hover) { .account-delete:hover { text-decoration: underline; } }
+.account-legal {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 0 8px;
+  margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--separator);
+}
+.account-legal a {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px;
+  color: var(--label-body); font-size: 14px;
+}
+@media (hover: hover) { .account-delete:hover, .account-legal a:hover { text-decoration: underline; } }
 
 .account-panel { min-width: 0; padding: 20px; border-radius: 14px; background: var(--bg-secondary); }
 .account-panel-title { margin: 0 0 14px; font-size: 22px; font-weight: 600; line-height: 28px; }
