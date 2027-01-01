@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import html
+import re
 from datetime import date, timedelta
 
 import pytest
@@ -163,18 +165,21 @@ def test_keyset_pagination_over_tied_dates_has_no_duplicates_or_gaps(user, circu
     subscribe(user, circulation)
     same_day = date(2026, 7, 20)
     papers = [make_paper(str(i), journal=circulation, feed_date=same_day) for i in range(55)]
-    expected_ids = {p.id for p in papers}
 
-    seen_ids: set[int] = set()
-    cursor = None
-    for _ in range(10):  # more than enough pages at page_size=20 for 55 papers
-        page = services.get_feed_page(user, cursor=cursor, page_size=20)
-        seen_ids.update(p.id for p in page.papers)
-        if not page.next_cursor:
-            break
-        cursor = page.next_cursor
+    week = services.get_feed_page(user, page_size=20).weeks[0]
+    seen = [p.id for p in week.papers]
+    shown = [week.shown]
+    while week.next_cursor:
+        week = services.get_week(
+            user, same_day, filters=FeedFilters(cursor=week.next_cursor), page_size=20
+        )
+        seen += [p.id for p in week.papers]
+        shown.append(week.shown)
+        assert week.total == 55
 
-    assert seen_ids == expected_ids
+    assert len(seen) == 55
+    assert set(seen) == {p.id for p in papers}
+    assert shown == [20, 40, 55]
 
 
 def test_unseen_toggle_excludes_papers_the_reader_opened(user, circulation):
@@ -183,7 +188,7 @@ def test_unseen_toggle_excludes_papers_the_reader_opened(user, circulation):
     make_paper("2", journal=circulation, feed_date=date(2026, 7, 19))
     UserPaperState.objects.create(user=user, paper=seen, opened_at="2026-07-20T00:00:00Z")
 
-    page = services.get_feed_page(user, unseen_only=True)
+    page = services.get_feed_page(user, filters=FeedFilters(tab="unseen"))
     assert [p.pmid for p in page.papers] == ["2"]
 
 
@@ -250,9 +255,9 @@ def test_feed_view_query_count_does_not_scale_with_page_size(client, cardiology,
     for i in range(30):
         make_paper(str(i), journal=circulation, feed_date=date(2026, 7, 20) - timedelta(days=i))
 
-    with override_settings(FEED_PAGE_SIZE=3):
+    with override_settings(FEED_WEEK_PAGE_SIZE=3):
         few = _feed_query_count(client, small)
-    with override_settings(FEED_PAGE_SIZE=30):
+    with override_settings(FEED_WEEK_PAGE_SIZE=30):
         many = _feed_query_count(client, large)
 
     assert few == many, f"{few} queries for 3 cards but {many} for 30 — an N+1 crept in"
@@ -393,11 +398,9 @@ def test_week_counts_survive_an_already_ordered_queryset(user, circulation):
     make_paper("3", journal=circulation, feed_date=date(2026, 7, 22), is_priority_study=True)
 
     ordered = services.filtered_queryset(user, FeedFilters()).order_by(*services.FEED_SORT.order_by)
-    totals = services.week_counts(
-        ordered, date_field="feed_date", oldest=date(2026, 7, 20), newest=date(2026, 7, 22)
-    )
+    totals = services.week_counts(ordered, date_field="feed_date")
 
-    assert totals == {week_start_for(date(2026, 7, 20)): 3}
+    assert totals == [(week_start_for(date(2026, 7, 20)), 3)]
     # ...and the same total reaches the heading through the real code path.
     assert services.get_feed_page(user).weeks[0].total == 3
 
@@ -446,7 +449,7 @@ def test_a_week_count_respects_the_design_filter(user, circulation):
         if i >= 2:
             PaperSummary.objects.filter(paper=paper).update(study_type="Cohort")
 
-    page = services.get_feed_page(user, filters=FeedFilters(design="rct"))
+    page = services.get_feed_page(user, filters=FeedFilters(designs=("rct",)))
 
     assert len(page.weeks) == 1
     assert page.weeks[0].total == 2
@@ -484,19 +487,14 @@ def test_a_week_with_nothing_in_it_gets_no_heading(user, circulation):
     assert all(g.total == 1 for g in page.weeks)
 
 
-def test_a_tampered_cursor_does_not_swallow_the_first_heading(user, circulation):
-    """previous_week and apply_cursor have to fall back together.
-
-    They decode the same cursor, so a junk one must yield page-one content
-    *with* its heading rather than page one silently missing its first heading.
-    """
+def test_a_tampered_cursor_starts_the_week_again(client, user, circulation):
     subscribe(user, circulation)
     make_paper("1", journal=circulation, feed_date=date(2026, 7, 22))
+    client.force_login(user)
 
     for junk in ("not-base64!!", "eyJub3QiOiAiYSBjdXJzb3IifQ==", "///"):
-        page = services.get_feed_page(user, cursor=junk)
-        assert [p.pmid for p in page.papers] == ["1"]
-        assert page.weeks[0].show_header is True
+        resp = open_week(client, "2026-07-20", cursor=junk)
+        assert b"Paper 1" in resp.content
 
 
 def test_weeks_are_grouped_by_the_active_sort_field(user, circulation):
@@ -517,63 +515,46 @@ def test_weeks_are_grouped_by_the_active_sort_field(user, circulation):
     assert by_pub.weeks[0].week_start == week_start_for(date(2026, 6, 1))
 
 
-def test_a_week_split_across_a_page_boundary_gets_one_heading(user, circulation):
-    """Page 2 continues the week it interrupted rather than re-announcing it."""
-    subscribe(user, circulation)
-    for i in range(5):
-        make_paper(str(i), journal=circulation, feed_date=date(2026, 7, 22))
-
-    first = services.get_feed_page(user, page_size=3)
-    second = services.get_feed_page(user, cursor=first.next_cursor, page_size=3)
-
-    assert first.weeks[0].show_header is True
-    assert second.weeks[0].week_start == first.weeks[0].week_start
-    assert second.weeks[0].show_header is False
-
-
-def test_a_page_that_opens_a_new_week_gets_a_heading(user, circulation):
-    """The other half of the boundary rule — suppressing it always would be wrong."""
-    subscribe(user, circulation)
-    for i in range(3):
-        make_paper(f"a{i}", journal=circulation, feed_date=date(2026, 7, 22))
-    for i in range(3):
-        make_paper(f"b{i}", journal=circulation, feed_date=date(2026, 7, 15))
-
-    first = services.get_feed_page(user, page_size=3)
-    second = services.get_feed_page(user, cursor=first.next_cursor, page_size=3)
-
-    assert second.weeks[0].week_start == week_start_for(date(2026, 7, 15))
-    assert second.weeks[0].show_header is True
-
-
-def test_the_newest_two_weeks_of_the_first_page_open_expanded(user, circulation):
-    """The fortnight you are actually reading, without a click.
-
-    Anchored on the newest weeks that have papers rather than on the calendar:
-    ingestion is nightly, so a Monday-morning reader whose current week is still
-    empty must not be met by a wall of closed headings.
-    """
+def test_every_week_is_listed_and_only_the_newest_arrives_with_papers(user, circulation):
+    """A busy week must not hide the ones before it, nor bring all its papers."""
     subscribe(user, circulation)
     for week in range(4):
-        make_paper(
-            str(week), journal=circulation, feed_date=date(2026, 7, 22) - timedelta(weeks=week)
-        )
+        for i in range(5):
+            day = date(2026, 7, 22) - timedelta(weeks=week)
+            make_paper(f"{week}-{i}", journal=circulation, feed_date=day)
 
-    page = services.get_feed_page(user)
+    page = services.get_feed_page(user, page_size=3)
 
-    assert [group.is_open for group in page.weeks] == [True, True, False, False]
+    assert [group.total for group in page.weeks] == [5, 5, 5, 5]
+    assert [group.shown for group in page.weeks] == [3, 0, 0, 0]
+    assert page.weeks[0].next_cursor
+    assert not any(group.next_cursor for group in page.weeks[1:])
 
 
-def test_later_pages_do_not_reopen_weeks(user, circulation):
-    """is_open is a first-page decision; page 2 must not fight the reader."""
+def test_quiet_weeks_open_together_while_they_fit_whole(user, circulation):
+    """Early on a Monday the newest week is nearly empty, and it can't be all
+    there is to read. A week that would be cut short waits to be opened."""
     subscribe(user, circulation)
-    for i in range(6):
-        make_paper(str(i), journal=circulation, feed_date=date(2026, 7, 22) - timedelta(weeks=i))
+    for week, size in enumerate([2, 3, 9, 1]):
+        for i in range(size):
+            day = date(2026, 7, 22) - timedelta(weeks=week)
+            make_paper(f"{week}-{i}", journal=circulation, feed_date=day)
 
-    first = services.get_feed_page(user, page_size=3)
-    second = services.get_feed_page(user, cursor=first.next_cursor, page_size=3)
+    page = services.get_feed_page(user, page_size=10)
 
-    assert not any(group.is_open for group in second.weeks)
+    assert [group.shown for group in page.weeks] == [2, 3, 0, 0]
+    assert not any(group.next_cursor for group in page.weeks)
+
+
+def test_opening_a_week_brings_only_that_week(user, circulation):
+    subscribe(user, circulation)
+    for i, day in enumerate([12, 13, 19, 20]):  # Sunday, Monday, Sunday, Monday
+        make_paper(str(i), journal=circulation, feed_date=date(2026, 7, day))
+
+    week = services.get_week(user, date(2026, 7, 13))
+
+    assert [paper.pmid for paper in week.papers] == ["2", "1"]
+    assert (week.total, week.shown, week.next_cursor) == (2, 2, None)
 
 
 def test_the_featured_tab_labels_weeks_by_the_papers_own_dates(user, circulation, cardiology):
@@ -609,6 +590,12 @@ def test_the_featured_tab_groups_without_a_specialty_costing_a_query(user, circu
     assert ctx.captured_queries == []
 
 
+def open_week(client, week: str, **params):
+    return client.get(
+        reverse("feed:week"), {"week": week, **params}, headers={"HX-Request": "true"}
+    )
+
+
 def test_the_feed_renders_a_heading_per_week_with_its_total(client, user, circulation):
     subscribe(user, circulation)
     for i in range(3):
@@ -616,64 +603,79 @@ def test_the_feed_renders_a_heading_per_week_with_its_total(client, user, circul
     make_paper("b", journal=circulation, feed_date=date(2026, 7, 15))
     client.force_login(user)
 
-    resp = client.get(reverse("feed:list"))
+    with override_settings(FEED_WEEK_PAGE_SIZE=2):
+        body = client.get(reverse("feed:list")).content.decode()
 
-    assert resp.content.count(b"week-header") == 2
-    assert b'data-week-toggle="2026-07-20"' in resp.content
-    assert b'data-week-toggle="2026-07-13"' in resp.content
-    assert b'<span class="week-count">(3)</span>' in resp.content
+    assert body.count("data-week-toggle") == 2
+    assert '<span class="week-count">3 papers</span>' in body
+    assert '<span class="week-count">1 paper</span>' in body
+    assert "2 of 3 papers shown" in body
+    assert "Show 1 more" in body
+    # The closed week arrives without its paper, and with the way to get it.
+    assert "Paper b" not in body
+    assert body.count('aria-expanded="false"') == 1
+    assert 'hx-get="/feed/week/?week=2026-07-13"' in body
 
 
-def test_a_week_split_across_pages_renders_its_heading_once(client, user, circulation):
-    """The rendered half of the boundary rule, end to end through the view."""
+def test_opening_a_week_and_asking_for_more_keeps_the_filter(client, user, circulation):
     subscribe(user, circulation)
     for i in range(5):
-        make_paper(str(i), journal=circulation, feed_date=date(2026, 7, 22))
+        paper = make_paper(str(i), journal=circulation, feed_date=date(2026, 7, 22))
+        if i == 0:
+            PaperSummary.objects.filter(paper=paper).update(study_type="Guideline")
     client.force_login(user)
 
-    with override_settings(FEED_PAGE_SIZE=3):
-        first = client.get(reverse("feed:list"))
-        cursor = services.get_feed_page(user, page_size=3).next_cursor
-        second = client.get(reverse("feed:list"), {"cursor": cursor})
+    with override_settings(FEED_WEEK_PAGE_SIZE=3):
+        first = open_week(client, "2026-07-20", design="rct").content.decode()
+        more = html.unescape(re.search(r'hx-get="([^"]+)"', first.split("week-more", 1)[1])[1])
+        second = client.get(more, headers={"HX-Request": "true"}).content.decode()
 
-    assert first.content.count(b'data-week-toggle="2026-07-20"') == 1
-    assert second.content.count(b'data-week-toggle="2026-07-20"') == 0
+    assert "design=rct" in more
+    assert "3 of 4 papers shown" in first
+    assert re.findall(r"Paper (\d)</a>", first + second) == ["4", "3", "2", "1"]
+    assert "week-more" not in second
 
 
-def test_cards_in_a_closed_week_render_hidden(client, user, circulation):
-    """Collapsed is a server-rendered fact, so there is no open-then-snap-shut."""
+def test_a_week_that_has_emptied_says_so(client, user, circulation):
+    """Opened from a page that is out of date: every paper dismissed since."""
+    client.force_login(user)
+    assert b"Nothing left to read in this week." in open_week(client, "2026-07-20").content
+
+
+def test_a_week_address_is_checked_and_never_a_page_of_its_own(client, user):
+    client.force_login(user)
+    assert open_week(client, "last-week").status_code == 404
+    assert client.get(reverse("feed:week"), {"week": "2026-07-20"}).status_code == 302
+
+
+def test_weeks_from_long_ago_sit_behind_one_more_tap(client, user, circulation):
     subscribe(user, circulation)
-    for week in range(3):
-        make_paper(
-            str(week), journal=circulation, feed_date=date(2026, 7, 22) - timedelta(weeks=week)
-        )
+    for week in range(12):
+        day = date(2026, 7, 22) - timedelta(weeks=week)
+        make_paper(str(week), journal=circulation, feed_date=day)
     client.force_login(user)
 
-    resp = client.get(reverse("feed:list"))
+    with override_settings(FEED_WEEK_PAGE_SIZE=1):
+        body = client.get(reverse("feed:list")).content.decode()
 
-    cards = [chunk.split(b"</article>", 1)[0] for chunk in resp.content.split(b"<article")[1:]]
-    assert len(cards) == 3
-    # Newest two weeks open, the third closed.
-    assert sum(b" hidden>" in card for card in cards) == 1
-    assert resp.content.count(b'aria-expanded="true"') == 2
-    assert resp.content.count(b'aria-expanded="false"') == 1
+    assert body.count("data-week-toggle") == 12
+    assert "Show 3 older weeks" in body
 
 
-def test_earlier_weeks_load_on_click_once_the_tail_is_collapsed(client, user, circulation):
-    """The runaway guard: hidden cards have no height for scrolling to act on."""
+def test_filters_combine_study_designs_and_are_counted(client, user, circulation):
     subscribe(user, circulation)
-    for week in range(4):
-        make_paper(
-            str(week), journal=circulation, feed_date=date(2026, 7, 22) - timedelta(weeks=week)
-        )
+    for i, kind in enumerate(["RCT", "Guideline", "Retrospective cohort", "Case report"]):
+        paper = make_paper(str(i), journal=circulation, feed_date=date(2026, 7, 22))
+        PaperSummary.objects.filter(paper=paper).update(study_type=kind)
     client.force_login(user)
+    chosen = {"design": ["cohort", "rct", "nonsense"]}
 
-    with override_settings(FEED_PAGE_SIZE=3):
-        resp = client.get(reverse("feed:list"))
+    body = client.get(reverse("feed:list"), chosen).content.decode()
 
-    assert b'hx-trigger="click"' in resp.content
-    assert b"Show earlier weeks" in resp.content
-    assert b'hx-trigger="revealed"' not in resp.content
+    assert sorted(re.findall(r"Paper (\d)</a>", body)) == ["0", "2"]
+    assert "<span>RCT, Cohort</span>" in body
+    assert client.get(reverse("feed:count"), chosen).json() == {"count": 2}
+    assert client.get(reverse("feed:count")).json() == {"count": 4}
 
 
 def test_the_saved_list_renders_without_week_headings(client, user, circulation):
@@ -1047,19 +1049,16 @@ def test_collection_cards_open_papers_from_their_collection(client, user, circul
     assert b'href="/p/1/?from=liked"' in liked.content
 
 
-def test_feed_filter_menu_marks_the_applied_design(client, user, circulation):
+def test_feed_filter_sheet_marks_what_is_applied(client, user, circulation):
     subscribe(user, circulation)
     make_paper("1", journal=circulation, feed_date=date(2026, 7, 20), is_rct=True)
     client.force_login(user)
 
-    resp = client.get(reverse("feed:list"), {"design": "rct"})
+    body = client.get(reverse("feed:list"), {"design": "rct"}).content.decode()
 
-    body = resp.content.decode()
-    checked = body.split('aria-checked="true"')
-    # "RCT" in the study-design section and "Feed date" in the sort section.
-    assert len(checked) == 3
-    assert checked[1].split("</a>")[0].strip().endswith("RCT")
+    assert re.findall(r'value="([\w-]+)" checked', body) == ["rct", "feed"]
     assert 'class="filter-summary"' in body
+    assert "Show 1 paper</span>" in body
 
 
 def test_invisible_paper_cannot_be_saved(client, user, circulation):
@@ -1086,51 +1085,20 @@ def test_new_divider_renders_once_not_per_card(client, user, circulation):
 
 def test_infinite_scroll_hangs_off_a_sentinel_not_a_card(client, user, circulation):
     """A card is not a stable anchor for the next page — it can be dismissed."""
-    subscribe(user, circulation)
     for i in range(4):
-        make_paper(str(i), journal=circulation, feed_date=date(2026, 7, 20))
+        paper = make_paper(str(i), journal=circulation, feed_date=date(2026, 7, 20))
+        UserPaperState.objects.create(user=user, paper=paper, saved_at=timezone.now())
     client.force_login(user)
 
     with override_settings(FEED_PAGE_SIZE=2):
-        resp = client.get(reverse("feed:list"))
+        resp = client.get(reverse("feed:read_later"))
 
     assert resp.content.count(b'class="feed-sentinel"') == 1
     assert b'hx-trigger="revealed"' in resp.content
     # The trigger used to ride the last <article>; no card should carry it now.
     cards = [chunk.split(b"</article>")[0] for chunk in resp.content.split(b"<article")[1:]]
-    assert cards, "expected the feed to render cards"
+    assert cards, "expected the list to render cards"
     assert not any(b"hx-trigger" in card for card in cards)
-
-
-def test_infinite_scroll_survives_dismissing_the_last_card(client, user, circulation):
-    """Dismissing the card that used to carry the trigger ended the feed silently.
-
-    The sentinel is a separate element, so removing any card leaves paging intact.
-    """
-    subscribe(user, circulation)
-    papers = [
-        make_paper(str(i), journal=circulation, feed_date=date(2026, 7, 20)) for i in range(4)
-    ]
-    client.force_login(user)
-
-    with override_settings(FEED_PAGE_SIZE=2):
-        resp = client.get(reverse("feed:list"))
-        assert b'class="feed-sentinel"' in resp.content
-
-        client.post(reverse("feed:dismiss", args=[papers[-1].pmid]))
-        resp = client.get(reverse("feed:list"))
-
-    assert b'class="feed-sentinel"' in resp.content
-
-
-def test_the_last_page_of_the_feed_has_no_sentinel(client, user, circulation):
-    """Otherwise the reader sits under a skeleton that never resolves."""
-    subscribe(user, circulation)
-    make_paper("1", journal=circulation, feed_date=date(2026, 7, 20))
-    client.force_login(user)
-
-    resp = client.get(reverse("feed:list"))
-    assert b"feed-sentinel" not in resp.content
 
 
 def test_a_trial_shows_one_design_badge_not_two(client, user, circulation):
@@ -1275,12 +1243,9 @@ def test_this_weeks_picks_sit_beside_the_feed(client, user, circulation, cardiol
 
     client.force_login(user)
     assert b"Featured this week</h2>" in client.get(reverse("feed:list")).content
-    # The Featured tab already is this list, and later pages only bring cards.
-    for resp in (
-        client.get(reverse("feed:list"), {"tab": "featured"}),
-        client.get(reverse("feed:list"), headers={"HX-Request": "true"}),
-    ):
-        assert b"Featured this week</h2>" not in resp.content
+    # The Featured tab already is this list.
+    featured = client.get(reverse("feed:list"), {"tab": "featured"})
+    assert b"Featured this week</h2>" not in featured.content
 
 
 def test_picks_beside_the_feed_respect_journals_and_dismissals(user, circulation, nejm, cardiology):

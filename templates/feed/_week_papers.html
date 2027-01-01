@@ -1,0 +1,16 @@
+{% for card in week.cards %}
+  {% include "feed/_card.html" with paper=card.paper state=card.state show_new_divider=card.show_new_divider in_week=True %}
+{% empty %}
+  {% if is_first_page %}<p class="week-empty">Nothing left to read in this week.</p>{% endif %}
+{% endfor %}
+{% if week.next_cursor %}
+<div class="week-more">
+  <p>{{ week.shown }} of {{ week.total }} papers shown</p>
+  <button type="button" class="week-more-button"
+    hx-get="{% url 'feed:week' %}{% querystring week=week.week_start|date:'Y-m-d' cursor=week.next_cursor %}"
+    hx-target="closest .week-more" hx-swap="outerHTML" hx-sync="this:drop">
+    <span class="week-more-label">Show {{ week.next_count }} more</span>
+    <span class="week-more-loading" role="status"><span class="button-spinner" aria-hidden="true"></span>Loading…</span>
+  </button>
+</div>
+{% endif %}

@@ -218,10 +218,10 @@ function initFlashMessages() {
   });
 }
 
-// Pull-down menus (filter and sort, a card's "more" actions) are <details>
-// elements, so they open without JavaScript. This adds what a menu is
-// expected to do: only one open at a time, a tap outside or Escape closes it,
-// choosing an item closes it, and it opens upwards when there is no room below.
+// Pull-down menus (a card's "more" actions) are <details> elements, so they
+// open without JavaScript. This adds what a menu is expected to do: only one
+// open at a time, a tap outside or Escape closes it, choosing an item closes
+// it, and it opens upwards when there is no room below.
 function closeMenus(except) {
   document.querySelectorAll("details[data-menu][open]").forEach(function (menu) {
     if (menu !== except) menu.open = false;
@@ -265,16 +265,21 @@ function initMenus() {
     closeMenus(menu);
     placeMenu(menu);
   }, true);
+  // Captured before anything else hears it: a tap outside an open menu closes
+  // it and does nothing more, rather than also opening the paper underneath.
+  // Only real taps; the iPhone app's tab bar clicks links from script.
   document.addEventListener("click", function (event) {
-    document.querySelectorAll("details[data-menu][open]").forEach(function (menu) {
-      if (!menu.contains(event.target)) {
-        menu.open = false;
-      } else if (event.target.closest(".menu-item")) {
-        // After the click has done its work (a submit, a new tab).
-        window.setTimeout(function () { menu.open = false; }, 0);
-      }
-    });
-  });
+    var open = document.querySelector("details[data-menu][open]");
+    if (!open || !event.isTrusted) return;
+    if (!open.contains(event.target)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      closeMenus();
+    } else if (event.target.closest(".menu-item")) {
+      // After the click has done its work (a submit, a new tab).
+      window.setTimeout(function () { open.open = false; }, 0);
+    }
+  }, true);
   document.addEventListener("keydown", function (event) {
     if (event.key !== "Escape") return;
     var open = document.querySelector("details[data-menu][open]");
@@ -282,6 +287,120 @@ function initMenus() {
     open.open = false;
     var summary = open.querySelector("summary");
     if (summary) summary.focus();
+  });
+}
+
+// Sheets are modal dialogs, so the browser keeps taps and focus off the page
+// behind. This opens them and closes them by a tap outside or a pull down.
+function closeSheets() {
+  document.querySelectorAll("dialog[data-sheet][open]").forEach(function (sheet) { sheet.close(); });
+}
+
+function initSheets() {
+  if (window.medpallySheetsInitialised) return;
+  window.medpallySheetsInitialised = true;
+  document.addEventListener("click", function (event) {
+    var opener = event.target.closest("[data-sheet-open]");
+    if (opener) {
+      var sheet = document.getElementById(opener.getAttribute("data-sheet-open"));
+      if (!sheet || sheet.open) return;
+      sheet.querySelectorAll("form").forEach(function (form) {
+        form.reset();
+        if (form.matches("[data-feed-filter]")) showFilterCount(form, null);
+      });
+      sheet.showModal();
+      reportNativeScreen();
+      return;
+    }
+    if (event.target.matches("dialog[data-sheet]") || event.target.closest("[data-sheet-close]")) closeSheets();
+  });
+  // close does not bubble, so listen during capture.
+  document.addEventListener("close", function (event) {
+    if (event.target.matches("dialog[data-sheet]")) reportNativeScreen();
+  }, true);
+
+  document.addEventListener("pointerdown", function (event) {
+    var handle = event.target.closest("[data-sheet-handle]");
+    if (!handle || event.pointerType === "mouse" || event.target.closest("button")) return;
+    var panel = handle.closest(".sheet-panel");
+    var startY = event.clientY;
+    var pulled = 0;
+    handle.setPointerCapture(event.pointerId);
+    function move(moving) {
+      pulled = Math.max(0, moving.clientY - startY);
+      panel.style.transform = "translateY(" + pulled + "px)";
+    }
+    function end() {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", end);
+      handle.removeEventListener("pointercancel", end);
+      panel.style.transform = "";
+      if (pulled > 90) closeSheets();
+    }
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+  });
+}
+
+// The address a filter form stands for, leaving out whatever is the default.
+function filterQuery(form) {
+  var query = new URLSearchParams(new FormData(form));
+  if (query.get("sort") === "feed") query.delete("sort");
+  return query;
+}
+
+// The button says what it will show. A null count is the feed as it is now,
+// and an unknown one (offline, say) still leaves a button that works.
+function showFilterCount(form, count) {
+  var button = form.querySelector("[data-filter-submit]");
+  if (count === null) count = Number(button.getAttribute("data-applied-count"));
+  button.disabled = count === 0;
+  button.firstElementChild.textContent = count === undefined ? "Show papers" :
+    count === 0 ? "No papers match" : "Show " + count + (count === 1 ? " paper" : " papers");
+}
+
+function initFeedFilter() {
+  if (window.medpallyFeedFilterInitialised) return;
+  window.medpallyFeedFilterInitialised = true;
+  var counting = null;
+
+  async function recount(form) {
+    if (counting) counting.abort();
+    var request = new AbortController();
+    counting = request;
+    try {
+      var response = await window.fetch(form.dataset.countUrl + "?" + filterQuery(form), {
+        credentials: "same-origin", signal: request.signal,
+      });
+      if (!response.ok) throw new Error("Count failed");
+      var count = (await response.json()).count;
+      if (counting === request) showFilterCount(form, count);
+    } catch (error) {
+      if (error.name !== "AbortError") showFilterCount(form, undefined);
+    }
+  }
+
+  document.addEventListener("change", function (event) {
+    var form = event.target.closest("form[data-feed-filter]");
+    if (form) recount(form);
+  });
+  document.addEventListener("click", function (event) {
+    var reset = event.target.closest("[data-filter-reset]");
+    if (!reset) return;
+    reset.form.querySelectorAll('[name="design"]').forEach(function (box) { box.checked = false; });
+    reset.form.querySelector('[name="sort"][value="feed"]').checked = true;
+    recount(reset.form);
+  });
+  document.addEventListener("submit", function (event) {
+    var form = event.target.closest("form[data-feed-filter]");
+    if (!form) return;
+    event.preventDefault();
+    if (counting) counting.abort();
+    var url = new URL(form.action);
+    url.search = filterQuery(form).toString();
+    closeSheets();
+    navigateTo(url, { mode: "replace" });
   });
 }
 
@@ -529,7 +648,7 @@ function hydratePage() {
   initJournalPickers();
   initScrollEffects();
   initFlashMessages();
-  applyWeekState();
+  settleWeeks();
   syncAppearanceControl();
   focusOpenEditor();
   if (window.htmx) window.htmx.process(document.getElementById("app-main"));
@@ -704,6 +823,7 @@ async function navigateTo(url, options) {
   if (mode !== "history" && url.href === window.location.href) return;
 
   closeMenus();
+  closeSheets();
   var popped = mode === "history" && pendingPop && pendingPop.href === url.href ? pendingPop : null;
   pendingPop = null;
   // A form screen being left mid-save is not worth keeping in either form.
@@ -1140,88 +1260,62 @@ function initTabNavigation() {
   idle(prefetchFrequentlyUsedTabs, { timeout: 1500 });
 }
 
-// Week groups.  A week's cards are flat siblings tagged with data-week rather
-// than nested in a container: a week that straddles a page boundary arrives in
-// two separate swaps, and the second half could never be nested back inside a
-// container the first half rendered.  Selecting by attribute lets the whole
-// week collapse as one thing however it arrived.
-//
-// Which weeks are open is a view preference rather than data, so it lives on
-// the device and never reaches the server.  It records only the weeks the
-// reader has actually changed, so the default (the newest weeks open) keeps
-// applying as the weeks roll forward rather than pinning one week open for good.
-var WEEK_STATE_VERSION = "v1";
-
-function safeLocalGet(key) {
-  try {
-    return window.localStorage.getItem(key);
-  } catch (error) {
-    return null;
-  }
+// Weeks. The server sends the newest one open and the rest as headings; a
+// week's papers are fetched the first time it is opened and kept after that.
+function setWeekOpen(header, open) {
+  header.setAttribute("aria-expanded", open ? "true" : "false");
+  document.getElementById(header.getAttribute("aria-controls")).hidden = !open;
 }
 
-function safeLocalSet(key, value) {
-  try {
-    window.localStorage.setItem(key, value);
-  } catch (error) {
-    // Private browsing and a full storage area should not break the toggle.
-  }
+function setWeekLoading(header, loading) {
+  header.classList.toggle("is-loading", loading);
+  if (loading) header.setAttribute("aria-busy", "true");
+  else header.removeAttribute("aria-busy");
 }
 
-function weekStateKey() {
-  var scope = navigationScope();
-  return scope ? "medpally:weeks:" + WEEK_STATE_VERSION + ":" + scope : "";
+// A screen put away mid-request never hears the answer, so on the way back its
+// weeks and buttons are ready to be tapped again.
+function settleWeeks() {
+  document.querySelectorAll(".week-header.is-loading").forEach(function (header) { setWeekLoading(header, false); });
+  document.querySelectorAll(".week .htmx-request").forEach(function (element) { element.classList.remove("htmx-request"); });
+  document.querySelectorAll("dialog[data-sheet][open]").forEach(function (sheet) { sheet.removeAttribute("open"); });
 }
 
-function readWeekState() {
-  var key = weekStateKey();
-  var raw = key && safeLocalGet(key);
-  if (!raw) return {};
-  try {
-    var parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch (error) {
-    return {};
-  }
-}
-
-function setWeekOpen(week, open) {
-  document.querySelectorAll('.card[data-week="' + week + '"]').forEach(function (card) {
-    card.hidden = !open;
-  });
-  document.querySelectorAll('[data-week-toggle="' + week + '"]').forEach(function (header) {
-    header.setAttribute("aria-expanded", open ? "true" : "false");
-  });
-}
-
-// Cards arrive from the server closed or open by its own default, because the
-// server has no idea what this reader has since opened.  Reconciling on swap is
-// what stops a week the reader opened from snapping shut when its second page
-// lands.
-function applyWeekState() {
-  var headers = document.querySelectorAll("[data-week-toggle]");
-  if (!headers.length) return;
-  var state = readWeekState();
-  headers.forEach(function (header) {
-    var week = header.getAttribute("data-week-toggle");
-    if (state[week] !== undefined) setWeekOpen(week, state[week] === true);
-  });
-}
-
-function initWeekGroups() {
-  if (window.medpallyWeekGroupsInitialised) return;
-  window.medpallyWeekGroupsInitialised = true;
+function initWeeks() {
+  if (window.medpallyWeeksInitialised) return;
+  window.medpallyWeeksInitialised = true;
   document.addEventListener("click", function (event) {
     var header = event.target.closest("[data-week-toggle]");
-    if (!header) return;
-    var week = header.getAttribute("data-week-toggle");
-    var open = header.getAttribute("aria-expanded") !== "true";
-    setWeekOpen(week, open);
-    var state = readWeekState();
-    state[week] = open;
-    safeLocalSet(weekStateKey(), JSON.stringify(state));
+    if (!header || header.classList.contains("is-loading")) return;
+    var week = header.closest("[data-week]");
+    var body = week.querySelector(".week-body");
+    if (header.getAttribute("aria-expanded") === "true") {
+      // Closing a long week from its stuck heading would otherwise drop the
+      // reader somewhere far below it.
+      var above = header.getBoundingClientRect().top > week.getBoundingClientRect().top + 1;
+      setWeekOpen(header, false);
+      if (above) week.scrollIntoView({ block: "start" });
+    } else if (body.hasAttribute("data-loaded")) {
+      setWeekOpen(header, true);
+    } else {
+      setWeekLoading(header, true);
+      window.htmx.trigger(body, "week-open");
+    }
   });
-  document.addEventListener("htmx:afterSwap", applyWeekState);
+  document.addEventListener("htmx:afterRequest", function (event) {
+    var element = event.detail.elt;
+    var week = element && element.closest ? element.closest("[data-week]") : null;
+    var isMore = element && element.matches(".week-more-button");
+    if (isMore || (week && element.matches(".week-body"))) {
+      if (!event.detail.successful) showToast("Couldn't load those papers. Check your connection and try again.");
+      if (isMore) return;
+      var header = week.querySelector("[data-week-toggle]");
+      setWeekLoading(header, false);
+      if (!event.detail.successful) return;
+      element.setAttribute("data-loaded", "");
+      setWeekOpen(header, true);
+    }
+  });
 }
 
 // Authentication is a full-page POST, so provide immediate feedback and block
@@ -1351,7 +1445,9 @@ function tellNativeApp(message) {
 
 function reportNativeScreen() {
   if (!document.documentElement.hasAttribute("data-native-app")) return;
-  var active = document.querySelector("#bottom-nav a.is-active");
+  // No tab hides the app's tab bar, which would otherwise sit on top of a sheet.
+  var active = !document.querySelector("dialog[data-sheet][open]") &&
+    document.querySelector("#bottom-nav a.is-active");
   tellNativeApp({
     type: "screen",
     tab: active ? active.getAttribute("href") : "",
@@ -1469,9 +1565,10 @@ document.addEventListener("DOMContentLoaded", function () {
   initMenus();
   initScrollEffects();
   initShare();
-  initWeekGroups();
+  initWeeks();
+  initSheets();
+  initFeedFilter();
   initFlashMessages();
-  applyWeekState();
   initAuthSubmitLoading();
   initShowPassword();
   initAppearance();

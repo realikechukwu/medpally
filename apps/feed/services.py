@@ -12,7 +12,7 @@ import base64
 import binascii
 import json
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -111,7 +111,7 @@ def filtered_queryset(user: User, filters: FeedFilters) -> QuerySet[Paper]:
     qs = feed_queryset(user)
     if filters.tab == "unseen":
         qs = exclude_seen(qs, user)
-    if filters.design:
+    if filters.designs:
         qs = qs.filter(summary__study_type__in=filters.study_types())
     if filters.tab == "featured":
         if not user.profile.specialty_id:
@@ -148,8 +148,8 @@ def get_sort_spec(key: str) -> SortSpec:
 
 def encode_cursor(paper: Paper, sort: SortSpec = FEED_SORT) -> str:
     values = []
-    for field in sort.fields:
-        value = getattr(paper, field)
+    for name in sort.fields:
+        value = getattr(paper, name)
         values.append(value.isoformat() if isinstance(value, date) else value)
     payload = [sort.key, *values]
     return base64.urlsafe_b64encode(json.dumps(payload).encode()).decode()
@@ -175,112 +175,135 @@ def decode_cursor(raw: str, sort: SortSpec = FEED_SORT) -> tuple[Any, ...] | Non
         return None
 
 
+def after(values: tuple[Any, ...], sort: SortSpec) -> Q:
+    """Everything that sorts below these values.
+
+    Expanded into the three-clause form so paper_feed_idx still applies.
+    """
+    clause = Q()
+    for i, name in enumerate(sort.fields):
+        equal = {sort.fields[j]: values[j] for j in range(i)}
+        clause |= Q(**equal, **{f"{name}__lt": values[i]})
+    return clause
+
+
 def apply_cursor(
     qs: QuerySet[Paper], cursor: str | None, sort: SortSpec = FEED_SORT
 ) -> QuerySet[Paper]:
-    """Expand the cursor into the three-clause form so paper_feed_idx still applies.
+    """Skip to the papers after the cursor.
 
     Plain OFFSET pagination duplicates and skips cards at page boundaries once
     nightly ingestion is inserting rows between requests; keyset pagination
     doesn't have that problem because "the next page" is defined relative to
     the last row seen, not a row count.
     """
-    if not cursor:
-        return qs
-    values = decode_cursor(cursor, sort)
-    if values is None:
-        return qs
-    clause = Q()
-    for i, field in enumerate(sort.fields):
-        equal = {sort.fields[j]: values[j] for j in range(i)}
-        clause |= Q(**equal, **{f"{field}__lt": values[i]})
-    return qs.filter(clause)
+    values = decode_cursor(cursor, sort) if cursor else None
+    return qs if values is None else qs.filter(after(values, sort))
 
 
-@dataclass(slots=True)
-class FeedPage:
-    papers: list[Paper]
-    next_cursor: str | None
-    # The same Paper objects regrouped, not a copy. attach_state() still wants
-    # the flat list, and the template wants them in weeks.
-    weeks: list[WeekGroup]
-
-
-def get_feed_page(
-    user: User,
-    *,
-    filters: FeedFilters | None = None,
-    cursor: str | None = None,
-    unseen_only: bool = False,
-    page_size: int | None = None,
-) -> FeedPage:
-    page_size = page_size or settings.FEED_PAGE_SIZE
-    filters = filters or FeedFilters(tab="unseen" if unseen_only else "all", cursor=cursor or "")
-    sort = get_sort_spec(filters.sort)
-    date_field = sort.fields[0]
-    qs = filtered_queryset(user, filters)
-
-    # The cursor already carries the sort date of the last paper on the previous
-    # page, so the week that page ended in comes free — no second cursor, and a
-    # tampered cursor falls back here and in apply_cursor together, which is what
-    # keeps a junk cursor showing page one *with* its heading.
-    raw_cursor = filters.cursor or cursor
-    decoded = decode_cursor(raw_cursor, sort) if raw_cursor else None
-    previous_week = week_start_for(decoded[0]) if decoded else None
-
-    papers = list(apply_cursor(qs.order_by(*sort.order_by), raw_cursor, sort)[: page_size + 1])
-    has_next = len(papers) > page_size
-    papers = papers[:page_size]
-    next_cursor = encode_cursor(papers[-1], sort) if has_next and papers else None
-
-    totals = (
-        week_counts(
-            qs,
-            date_field=date_field,
-            oldest=getattr(papers[-1], date_field),
-            newest=getattr(papers[0], date_field),
-        )
-        if papers
-        else {}
-    )
-    weeks = group_by_week(papers, date_field=date_field, totals=totals, previous_week=previous_week)
-    return FeedPage(papers=papers, next_cursor=next_cursor, weeks=weeks)
-
-
-# ---------------------------------------------------------------- week grouping
+# ---------------------------------------------------------------- the feed, a week at a time
 #
 # Months of daily papers make one long river with no landmarks. Weeks are the
 # unit this product already runs on — featured selection is weekly and
-# week_start_for() is the same Monday — so the feed borrows it and hands the
-# reader a heading per week with the week's whole total beside it.
+# week_start_for() is the same Monday — so the feed is a list of every week with
+# its total. The newest arrives open; the rest fetch their papers when opened,
+# a few at a time, so a busy week never buries the ones before it.
 #
-# The grouping is derived from the papers already on the page rather than from
-# the calendar. A calendar rule ("this week and last week") looks equivalent and
-# is not: ingestion is nightly, so early Monday the current week is empty; a
-# narrow design filter empties most weeks; and every Featured paper is stamped a
-# week behind its selection run (apps/feed/featured.py gathers the *preceding*
-# Mon-Sun). Anchoring on the data is right in all of those cases and, unlike the
-# clock, can be tested with fixed dates.
-
-EXPANDED_WEEKS = 2
+# The weeks are derived from the papers rather than from the calendar. Ingestion
+# is nightly, so early Monday the current week is empty; a narrow design filter
+# empties most weeks; and every Featured paper is stamped a week behind its
+# selection run (apps/feed/featured.py gathers the *preceding* Mon-Sun).
 
 
 @dataclass(slots=True)
 class WeekGroup:
     week_start: date
     total: int
-    papers: list[Paper]
-    show_header: bool
-    is_open: bool
+    papers: list[Paper] = field(default_factory=list)
+    # How many of the week's papers the reader has once these are on screen.
+    shown: int = 0
+    next_cursor: str | None = None
 
 
-def week_counts(
-    qs: QuerySet[Paper], *, date_field: str, oldest: date, newest: date
-) -> dict[date, int]:
-    """Whole-week totals for the weeks this page touches. One query, always.
+@dataclass(slots=True)
+class FeedPage:
+    weeks: list[WeekGroup]
 
-    Bounded to the page's own span, so it reads one to three weeks rather than
-    aggregating a reader's entire history.
+    @property
+    def papers(self) -> list[Paper]:
+        return [paper for week in self.weeks for paper in week.papers]
+
+
+def get_feed_page(
+    user: User, *, filters: FeedFilters | None = None, page_size: int | None = None
+) -> FeedPage:
+    """Every week with its total, and the newest one's first papers.
+
+    Weeks after the newest arrive open too, as long as they fit whole in the
+    same page: otherwise a quiet Monday, or a Featured tab with three picks a
+    week, would open on almost nothing.
+    """
+    page_size = page_size or settings.FEED_WEEK_PAGE_SIZE
+    filters = filters or FeedFilters()
+    sort = get_sort_spec(filters.sort)
+    date_field = sort.fields[0]
+    qs = filtered_queryset(user, filters)
+
+    papers = list(qs.order_by(*sort.order_by)[:page_size])
+    if not papers:
+        return FeedPage(weeks=[])
+
+    by_week: dict[date, list[Paper]] = {}
+    for paper in papers:
+        by_week.setdefault(week_start_for(getattr(paper, date_field)), []).append(paper)
+
+    weeks = [WeekGroup(start, total) for start, total in week_counts(qs, date_field=date_field)]
+    for week in weeks:
+        arrived = by_week.get(week.week_start, [])
+        if week is not weeks[0] and len(arrived) < week.total:
+            break
+        week.papers = arrived
+        week.shown = len(arrived)
+        if len(arrived) < week.total:
+            week.next_cursor = encode_cursor(arrived[-1], sort)
+    return FeedPage(weeks=weeks)
+
+
+def get_week(
+    user: User,
+    week_start: date,
+    *,
+    filters: FeedFilters | None = None,
+    page_size: int | None = None,
+) -> WeekGroup:
+    """The next few papers of one week, from filters.cursor onwards."""
+    page_size = page_size or settings.FEED_WEEK_PAGE_SIZE
+    filters = filters or FeedFilters()
+    sort = get_sort_spec(filters.sort)
+    date_field = sort.fields[0]
+    qs = filtered_queryset(user, filters).filter(
+        **{
+            f"{date_field}__gte": week_start,
+            f"{date_field}__lt": week_start + timedelta(days=7),
+        }
+    )
+    papers = list(apply_cursor(qs.order_by(*sort.order_by), filters.cursor, sort)[:page_size])
+    if not papers:
+        return WeekGroup(week_start, total=0)
+
+    last = tuple(getattr(papers[-1], name) for name in sort.fields)
+    counts = qs.aggregate(total=Count("id"), left=Count("id", filter=after(last, sort)))
+    return WeekGroup(
+        week_start,
+        total=counts["total"],
+        papers=papers,
+        shown=counts["total"] - counts["left"],
+        next_cursor=encode_cursor(papers[-1], sort) if counts["left"] else None,
+    )
+
+
+def week_counts(qs: QuerySet[Paper], *, date_field: str) -> list[tuple[date, int]]:
+    """Every week that has papers, newest first, with its total. One query.
 
     Pass the queryset *before* the feed's ordering is applied. The compiler
     folds every non-alias ORDER BY expression into the GROUP BY, so an aggregate
@@ -291,59 +314,12 @@ def week_counts(
     what make this safe, and the test names the hazard.
     """
     rows = (
-        qs.filter(
-            **{
-                f"{date_field}__gte": week_start_for(oldest),
-                f"{date_field}__lt": week_start_for(newest) + timedelta(days=7),
-            }
-        )
-        .annotate(week=TruncWeek(date_field, output_field=DateField()))
+        qs.annotate(week=TruncWeek(date_field, output_field=DateField()))
         .values("week")
         .annotate(n=Count("id"))
         .order_by("-week")
     )
-    return {row["week"]: row["n"] for row in rows}
-
-
-def group_by_week(
-    papers: list[Paper],
-    *,
-    date_field: str,
-    totals: dict[date, int],
-    previous_week: date | None,
-) -> list[WeekGroup]:
-    """Bucket one page of papers into weeks, in a single pass.
-
-    The papers arrive ordered by `field` descending and the bucket key is that
-    same field, so the buckets come out in order for either sort and a week can
-    never reappear once it has been closed.
-
-    `previous_week` is the week the last page ended in. When this page opens in
-    that same week the header is suppressed — otherwise a week split across a
-    page boundary would announce itself twice.
-    """
-    groups: list[WeekGroup] = []
-    for paper in papers:
-        start = week_start_for(getattr(paper, date_field))
-        if not groups or groups[-1].week_start != start:
-            groups.append(
-                WeekGroup(
-                    week_start=start,
-                    total=0,
-                    papers=[],
-                    # Only the page's *first* group can be a continuation; every
-                    # later one begins here and so announces itself.
-                    show_header=bool(groups) or start != previous_week,
-                    is_open=previous_week is None and len(groups) < EXPANDED_WEEKS,
-                )
-            )
-        groups[-1].papers.append(paper)
-
-    for group in groups:
-        # A header must never claim fewer papers than it is showing, so the
-        # count on the page is the floor if the aggregate was skipped.
-        group.total = max(totals.get(group.week_start, 0), len(group.papers))
-    return groups
+    return [(row["week"], row["n"]) for row in rows]
 
 
 # ---------------------------------------------------------------- saved / liked collections

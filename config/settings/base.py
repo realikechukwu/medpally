@@ -262,6 +262,8 @@ INGEST_LOOKBACK_DAYS = env.int("INGEST_LOOKBACK_DAYS", default=3)
 RELEVANCE_RECHECK_DAYS = env.int("RELEVANCE_RECHECK_DAYS", default=90)
 
 FEED_PAGE_SIZE = env.int("FEED_PAGE_SIZE", default=20)
+# Papers shown each time a week is opened or extended in the feed.
+FEED_WEEK_PAGE_SIZE = env.int("FEED_WEEK_PAGE_SIZE", default=10)
 
 # ---------------------------------------------------------------- i18n / static
 

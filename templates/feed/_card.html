@@ -1,5 +1,5 @@
 {% load covers %}
-<article id="paper-{{ paper.pmid }}" class="card{% if state and state.opened_at %} seen{% endif %}"{% if week_key %} data-week="{{ week_key }}"{% endif %}{% if card_hidden %} hidden{% endif %}>
+<article id="paper-{{ paper.pmid }}" class="card{% if state and state.opened_at %} seen{% endif %}">
   {% if show_new_divider %}<div class="new-divider">New since your last visit</div>{% endif %}
 
   <div class="card-header">
@@ -7,7 +7,7 @@
     <div class="card-source">
       <div class="card-journal">{{ paper.journal.display_name|default:paper.journal_name_raw }}</div>
       {# Under a week heading the year is noise; in Saved it may be needed. #}
-      <div class="card-date">{% if week_key %}{{ paper.feed_date|date:"j M" }}{% else %}{{ paper.feed_date }}{% endif %}</div>
+      <div class="card-date">{% if in_week %}{{ paper.feed_date|date:"j M" }}{% else %}{{ paper.feed_date }}{% endif %}</div>
     </div>
     {% comment %}
       One design badge per card. is_rct comes from PubMed's publication type

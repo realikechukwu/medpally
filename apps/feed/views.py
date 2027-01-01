@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import re
+from datetime import date
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
-from django.http import Http404, HttpRequest, HttpResponse
+from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -52,11 +54,11 @@ def _empty_state(filters: FeedFilters, profile) -> dict[str, str]:
             "empty_title": "You're all caught up",
             "empty_body": "You've opened every paper in your feed. New ones land each day.",
         }
-    if filters.design:
+    if filters.designs:
         return {
             "empty_title": "Nothing matches this filter",
-            "empty_body": "No papers of this study design in your feed right now. "
-            "Switch back to Any design to see everything.",
+            "empty_body": "No papers of this kind in your feed right now. "
+            "Clear the filter to see everything.",
         }
     return {
         "empty_title": "Your feed is empty",
@@ -79,67 +81,87 @@ def _feed_list(request: HttpRequest) -> HttpResponse:
     filters = FeedFilters.from_request(request)
 
     page = services.get_feed_page(request.user, filters=filters)
-    states = services.attach_state(request.user, page.papers)
+    papers = page.papers
+    states = services.attach_state(request.user, papers)
 
     profile = request.user.profile
     last_viewed_at = profile.feed_last_viewed_at
-    if not filters.cursor and filters.is_default():
+    if filters.is_default():
         profile.feed_last_viewed_at = timezone.now()
         profile.save(update_fields=["feed_last_viewed_at"])
 
-    cards = {
-        paper.id: {
-            "paper": paper,
-            "state": states.get(paper.id),
-            "is_new": bool(last_viewed_at and paper.ingested_at > last_viewed_at),
-        }
-        for paper in page.papers
-    }
-
     # The divider is a heading for the run of new cards, so it belongs above
-    # the first of them exactly once — not stamped on every new card, and not
-    # repeated on page 2 when infinite scroll appends more. It walks the flat
-    # page order rather than the groups, because "first new card" means first
-    # on the page, whichever week it landed in.
-    if not filters.cursor:
-        for paper in page.papers:
-            if cards[paper.id]["is_new"]:
-                cards[paper.id]["show_new_divider"] = True
-                break
-
-    groups = [
-        {
-            "week_start": week.week_start,
-            "total": week.total,
-            "show_header": week.show_header,
-            "is_open": week.is_open,
-            "cards": [cards[paper.id] for paper in week.papers],
-        }
-        for week in page.weeks
-    ]
+    # the first of them exactly once, whichever week it landed in.
+    first_new = next(
+        (paper.id for paper in papers if last_viewed_at and paper.ingested_at > last_viewed_at),
+        None,
+    )
+    weeks = [_week_context(week, states, first_new=first_new) for week in page.weeks]
+    open_weeks = [week for week in weeks if week["cards"]]
+    earlier = weeks[len(open_weeks) :]
 
     context = {
-        "groups": groups,
-        "next_cursor": page.next_cursor,
+        "open_weeks": open_weeks,
+        "earlier_weeks": earlier[:EARLIER_WEEKS],
+        "older_weeks": earlier[EARLIER_WEEKS:],
+        "total": sum(week["total"] for week in weeks),
         "filters": filters,
-        "design_choices": [("", "Any design"), *DESIGN_LABELS.items()],
-        "design_label": DESIGN_LABELS.get(filters.design, ""),
-        "next_url_name": "feed:list",
+        "design_choices": DESIGN_LABELS.items(),
         "active_tab": "feed",
-        # Twenty hidden cards are barely a hundred pixels tall, so a "revealed"
-        # sentinel under a collapsed week fires the moment it lands and chains
-        # the whole archive in one burst. Once anything on the page is closed,
-        # loading becomes something the reader asks for.
-        "more_trigger": "revealed" if all(g["is_open"] for g in groups) else "click",
-        "is_first_page": not filters.cursor,
         **_empty_state(filters, profile),
     }
-    # Beside the feed on a wide screen. The Featured tab already is this list,
-    # and later pages only bring cards.
-    if not _is_htmx(request) and filters.tab != "featured":
+    # Beside the feed on a wide screen. The Featured tab already is this list.
+    if filters.tab != "featured":
         context["featured_papers"] = services.featured_this_week(request.user)
-    template = "feed/_cards.html" if _is_htmx(request) else "feed/list.html"
-    return render(request, template, context)
+    return render(request, "feed/list.html", context)
+
+
+# Two months of closed weeks in the list; the rest sit behind one more tap.
+EARLIER_WEEKS = 8
+
+
+def _week_context(week: services.WeekGroup, states, *, first_new: int | None = None) -> dict:
+    return {
+        "week_start": week.week_start,
+        "total": week.total,
+        "shown": week.shown,
+        "next_cursor": week.next_cursor,
+        "next_count": min(settings.FEED_WEEK_PAGE_SIZE, week.total - week.shown),
+        "cards": [
+            {
+                "paper": paper,
+                "state": states.get(paper.id),
+                "show_new_divider": paper.id == first_new,
+            }
+            for paper in week.papers
+        ],
+    }
+
+
+@login_required
+def feed_week(request: HttpRequest) -> HttpResponse:
+    """One week's papers, for a week the reader opens or asks for more of."""
+    if not _is_htmx(request):
+        return redirect("feed:list")
+    try:
+        week_start = date.fromisoformat(request.GET.get("week", ""))
+    except ValueError as error:
+        raise Http404("Not a week") from error
+    filters = FeedFilters.from_request(request)
+    week = services.get_week(request.user, week_start, filters=filters)
+    states = services.attach_state(request.user, week.papers)
+    return render(
+        request,
+        "feed/_week_papers.html",
+        {"week": _week_context(week, states), "is_first_page": not filters.cursor},
+    )
+
+
+@login_required
+def feed_count(request: HttpRequest) -> JsonResponse:
+    """How many papers a filter would leave, for the button that applies it."""
+    filters = FeedFilters.from_request(request)
+    return JsonResponse({"count": services.filtered_queryset(request.user, filters).count()})
 
 
 @login_required
@@ -181,11 +203,8 @@ def _paper_collection(request: HttpRequest, *, collection: str) -> HttpResponse:
         empty_body = "Tap the bookmark on any paper to keep it here."
 
     cards = [{"paper": s.paper, "state": s, "is_new": False} for s in page.states]
-    # Collections are ordered by when the reader acted, not when the paper was
-    # published, so feed-date week headings would run out of order here.
-    groups = [{"week_start": None, "show_header": False, "is_open": True, "cards": cards}]
     context = {
-        "groups": groups if cards else [],
+        "cards": cards,
         "next_cursor": page.next_cursor,
         "next_url_name": next_url_name,
         "active_tab": "saved",
@@ -194,7 +213,6 @@ def _paper_collection(request: HttpRequest, *, collection: str) -> HttpResponse:
         "empty_title": empty_title,
         "empty_body": empty_body,
         "empty_icon": collection,
-        "more_trigger": "revealed",
         "is_first_page": not cursor,
         **empty_action,
     }

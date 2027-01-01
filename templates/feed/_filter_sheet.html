@@ -1,0 +1,31 @@
+{% comment %}
+  A modal dialog, so everything behind it is out of reach: a tap outside closes
+  it and does nothing else. The dialog itself is the dimmed area; the panel is
+  the sheet. Nothing applies until the button, which app.js keeps counting.
+{% endcomment %}
+<dialog class="sheet" id="feed-filter" data-sheet aria-labelledby="feed-filter-title">
+  <form class="sheet-panel" method="get" action="{% url 'feed:list' %}" data-feed-filter data-count-url="{% url 'feed:count' %}">
+    <div class="sheet-head" data-sheet-handle>
+      <h2 id="feed-filter-title" tabindex="-1" autofocus>Filter</h2>
+      <button type="button" class="sheet-close" data-sheet-close>Close</button>
+      <button type="button" class="sheet-reset" data-filter-reset>Reset</button>
+    </div>
+    {% if filters.tab != 'all' %}<input type="hidden" name="tab" value="{{ filters.tab }}">{% endif %}
+    <fieldset>
+      <legend>Study design</legend>
+      <div class="filter-chips">
+        {% for value, label in design_choices %}
+        <label class="filter-chip"><input type="checkbox" name="design" value="{{ value }}"{% if value in filters.designs %} checked{% endif %}>{{ label }}</label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Sort by</legend>
+      <div class="segmented">
+        <label class="segmented-item"><input type="radio" name="sort" value="feed"{% if filters.sort != 'pub' %} checked{% endif %}>Feed date</label>
+        <label class="segmented-item"><input type="radio" name="sort" value="pub"{% if filters.sort == 'pub' %} checked{% endif %}>Publication date</label>
+      </div>
+    </fieldset>
+    <button type="submit" class="sheet-submit" data-filter-submit data-applied-count="{{ total }}"><span aria-live="polite">Show {{ total }} paper{{ total|pluralize }}</span></button>
+  </form>
+</dialog>

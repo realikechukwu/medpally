@@ -1,29 +1,12 @@
-{% for group in groups %}
-  {% include "feed/_week_group.html" %}
+{% for card in cards %}
+  {% include "feed/_card.html" with paper=card.paper state=card.state %}
 {% empty %}
   {% comment %}
-    Only the first page speaks for an empty feed. A later page can come back
+    Only the first page speaks for an empty list. A later page can come back
     empty because a paper was dismissed between requests, and the sentinel
     swaps itself out for whatever arrives — so without this guard an empty
     state would appear halfway down a feed full of papers.
   {% endcomment %}
-  {% if is_first_page %}
-  <div class="empty-state">
-    <div class="empty-state-icon">
-      {% if empty_icon == "external" %}
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13.5a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10.5a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/></svg>
-      {% elif empty_icon == "liked" %}
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.6l-1-1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"/></svg>
-      {% else %}
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4-7 4V4a1 1 0 0 1 1-1z"/></svg>
-      {% endif %}
-    </div>
-    <h2>{{ empty_title|default:"Nothing saved yet" }}</h2>
-    <p>{{ empty_body|default:"Tap the bookmark on any paper to keep it here." }}</p>
-    {% if empty_action_url %}
-      <a data-app-nav class="empty-state-action" href="{{ empty_action_url }}">{{ empty_action_label }}</a>
-    {% endif %}
-  </div>
-  {% endif %}
+  {% if is_first_page %}{% include "feed/_empty.html" %}{% endif %}
 {% endfor %}
 {% include "feed/_sentinel.html" %}

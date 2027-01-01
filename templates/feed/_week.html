@@ -1,0 +1,20 @@
+{% comment %}
+  One week: a heading that opens and closes it, and its papers. A closed week
+  arrives without them; app.js asks for them with "week-open" the first time.
+{% endcomment %}
+<section class="week" data-week>
+  <button type="button" class="week-header" data-week-toggle
+    aria-expanded="{{ week.cards|yesno:'true,false' }}"
+    aria-controls="week-{{ week.week_start|date:'Y-m-d' }}"
+    aria-label="Week of {{ week.week_start|date:'j F Y' }}, {{ week.total }} paper{{ week.total|pluralize }}">
+    <span class="week-label">Week of {{ week.week_start|date:"j F" }}</span>
+    <span class="week-count">{{ week.total }} paper{{ week.total|pluralize }}</span>
+    <svg class="week-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    <span class="week-opening" aria-hidden="true"><span class="button-spinner"></span>Opening…</span>
+  </button>
+  <div class="week-body" id="week-{{ week.week_start|date:'Y-m-d' }}"{% if week.cards %} data-loaded{% else %} hidden
+    hx-get="{% url 'feed:week' %}{% querystring week=week.week_start|date:'Y-m-d' cursor=None %}"
+    hx-trigger="week-open"{% endif %}>
+    {% if week.cards %}{% include "feed/_week_papers.html" %}{% endif %}
+  </div>
+</section>

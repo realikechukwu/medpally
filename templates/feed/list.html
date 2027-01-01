@@ -25,22 +25,9 @@
       the default view is applied, so a filtered feed never passes for the
       whole one.
     {% endcomment %}
-    <details class="menu" data-menu>
-      <summary class="title-action-btn{% if filters.design or filters.sort == 'pub' %} is-active{% endif %}" aria-label="Filter and sort">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17.5 7H20M4 17h2.5M11 17h9"/><circle cx="15" cy="7" r="2.3"/><circle cx="8.8" cy="17" r="2.3"/></svg>
-      </summary>
-      <div class="menu-panel menu-panel-end" role="menu">
-        <div class="menu-section-title">Study design</div>
-        {% for value, label in design_choices %}
-        <a role="menuitemradio" aria-checked="{% if filters.design == value or not filters.design and not value %}true{% else %}false{% endif %}" data-app-nav="replace" class="menu-item" href="{% url 'feed:list' %}{% querystring design=value|default:None cursor=None %}">
-          <span class="menu-check" aria-hidden="true"></span>{{ label }}
-        </a>
-        {% endfor %}
-        <div class="menu-section-title">Sort by</div>
-        <a role="menuitemradio" aria-checked="{% if filters.sort != 'pub' %}true{% else %}false{% endif %}" data-app-nav="replace" class="menu-item" href="{% url 'feed:list' %}{% querystring sort='feed' cursor=None %}"><span class="menu-check" aria-hidden="true"></span>Feed date</a>
-        <a role="menuitemradio" aria-checked="{% if filters.sort == 'pub' %}true{% else %}false{% endif %}" data-app-nav="replace" class="menu-item" href="{% url 'feed:list' %}{% querystring sort='pub' cursor=None %}"><span class="menu-check" aria-hidden="true"></span>Publication date</a>
-      </div>
-    </details>
+    <button type="button" class="title-action-btn{% if filters.is_narrowed %} is-active{% endif %}" data-sheet-open="feed-filter" aria-haspopup="dialog" aria-label="Filter and sort">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17.5 7H20M4 17h2.5M11 17h9"/><circle cx="15" cy="7" r="2.3"/><circle cx="8.8" cy="17" r="2.3"/></svg>
+    </button>
   </div>
 
   <nav class="segmented" aria-label="Feed view">
@@ -49,19 +36,26 @@
     <a data-app-nav="replace" class="segmented-item{% if filters.tab == 'unseen' %} is-selected{% endif %}"{% if filters.tab == 'unseen' %} aria-current="page"{% endif %} href="{% url 'feed:list' %}{% querystring tab='unseen' cursor=None %}">Unseen</a>
   </nav>
 
-  {% if filters.design or filters.sort == 'pub' %}
+  {% if filters.is_narrowed %}
   <div class="filter-summary">
-    <span>
-      {% if filters.design %}{{ design_label }}{% endif %}{% if filters.design and filters.sort == 'pub' %} · {% endif %}{% if filters.sort == 'pub' %}By publication date{% endif %}
-    </span>
+    <span>{{ filters.design_label }}{% if filters.designs and filters.sort == 'pub' %}, by publication date{% elif filters.sort == 'pub' %}By publication date{% endif %}</span>
     <a data-app-nav="replace" href="{% url 'feed:list' %}{% querystring design=None sort=None cursor=None %}">Clear</a>
   </div>
   {% endif %}
 </div>
 
-<div id="cards">
-  {% include "feed/_cards.html" %}
-</div>
+{% for week in open_weeks %}{% include "feed/_week.html" %}{% empty %}{% include "feed/_empty.html" %}{% endfor %}
+{% if earlier_weeks %}
+<h2 class="earlier-weeks">Earlier weeks</h2>
+{% for week in earlier_weeks %}{% include "feed/_week.html" %}{% endfor %}
+{% endif %}
+{% if older_weeks %}
+<details class="older-weeks">
+  <summary>Show {{ older_weeks|length }} older week{{ older_weeks|length|pluralize }}</summary>
+  {% for week in older_weeks %}{% include "feed/_week.html" %}{% endfor %}
+</details>
+{% endif %}
+{% include "feed/_filter_sheet.html" %}
 </div>
 {% if featured_papers %}{% include "feed/_featured_rail.html" %}{% endif %}
 
