@@ -11,6 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from apps.common.context_processors import is_native_app
 from apps.papers.models import Paper
 
 from . import external, services
@@ -65,8 +66,16 @@ def _empty_state(filters: FeedFilters, profile) -> dict[str, str]:
     }
 
 
-@login_required
 def feed_list(request: HttpRequest) -> HttpResponse:
+    # The iPhone app always opens here, so signed out it gets the welcome page.
+    # A notification's link carries a query and still returns after signing in.
+    if not request.user.is_authenticated and is_native_app(request) and not request.GET:
+        return redirect("landing")
+    return _feed_list(request)
+
+
+@login_required
+def _feed_list(request: HttpRequest) -> HttpResponse:
     filters = FeedFilters.from_request(request)
 
     page = services.get_feed_page(request.user, filters=filters)

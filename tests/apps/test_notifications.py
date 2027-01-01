@@ -244,3 +244,16 @@ def test_a_google_only_reader_can_set_a_password_for_the_app(client, mailoutbox)
     client.post(reverse("account_reset_password"), {"email": user.email})
     assert len(mailoutbox) == 1
     assert "/accounts/password/reset/key/" in mailoutbox[0].body
+
+
+def test_the_app_opens_on_the_welcome_page_when_signed_out(client):
+    assert client.get("/feed/", **NATIVE).url == reverse("landing")
+
+
+def test_a_notification_still_leads_to_featured_after_signing_in(client):
+    response = client.get("/feed/?tab=featured", **NATIVE)
+    assert response.url == "/accounts/login/?next=/feed/%3Ftab%3Dfeatured"
+
+
+def test_a_browser_is_still_asked_to_sign_in_for_the_feed(client):
+    assert client.get("/feed/").url == "/accounts/login/?next=/feed/"

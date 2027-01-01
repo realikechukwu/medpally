@@ -7,6 +7,8 @@ had ever exercised allauth's own views against our username-less User model.
 
 from __future__ import annotations
 
+import re
+
 import pytest
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -135,3 +137,30 @@ def test_sign_in_carries_the_page_the_reader_was_heading_for(client):
     body = client.get(reverse("account_login"), {"next": "/p/123/"}).content.decode()
     assert '<input type="hidden" name="next" value="/p/123/"' in body
     assert "/accounts/signup/?next=%2Fp%2F123%2F" in body
+
+
+def test_every_password_reset_page_leads_back_to_sign_in(client, mailoutbox):
+    """The iPhone app has no browser back button, so none may be a dead end."""
+    User.objects.create_user(email="reader@example.com", password="a-perfectly-fine-password-42")
+    sign_in = f'href="{reverse("account_login")}"'
+
+    assert sign_in in client.get(reverse("account_reset_password")).content.decode()
+    sent = client.post(
+        reverse("account_reset_password"), {"email": "reader@example.com"}, follow=True
+    )
+    assert sign_in in sent.content.decode()
+
+    link = re.search(r"https?://[^/]+(/accounts/password/reset/key/\S+)", mailoutbox[0].body)
+    form = client.get(link.group(1), follow=True)
+    new = "another-perfectly-fine-one-77"
+    done = client.post(
+        form.redirect_chain[-1][0], {"password1": new, "password2": new}, follow=True
+    )
+    assert "Your password is changed" in done.content.decode()
+    assert sign_in in done.content.decode()
+    assert client.login(email="reader@example.com", password=new)
+
+
+def test_password_reset_shows_what_is_wrong_with_the_email(client):
+    body = client.post(reverse("account_reset_password"), {"email": "nope"}).content.decode()
+    assert 'aria-describedby="id_email_error"' in body
