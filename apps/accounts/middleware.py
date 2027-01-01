@@ -23,6 +23,7 @@ ALLOWED_PREFIXES = (
     "/accounts/",
     "/feed/",
     "/notifications/",
+    "/account/app-sign-in/",
     "/static/",
     "/admin/",
     "/healthz",

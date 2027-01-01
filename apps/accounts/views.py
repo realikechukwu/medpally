@@ -286,6 +286,7 @@ def account(request: HttpRequest) -> HttpResponse:
         user=request.user, email=request.user.email, verified=True
     ).exists()
     google = SocialAccount.objects.filter(user=request.user, provider="google").first()
+    apple = SocialAccount.objects.filter(user=request.user, provider="apple").exists()
 
     editing = request.GET.get("edit", "")
     if editing not in {"journals", "specialty", "frequency"}:
@@ -301,6 +302,7 @@ def account(request: HttpRequest) -> HttpResponse:
             ],
             "email_verified": email_verified,
             "google": google,
+            "apple": apple,
             "google_email": google.extra_data.get("email", "") if google else "",
             "editing": editing,
             "appearance_choices": APPEARANCE_CHOICES,

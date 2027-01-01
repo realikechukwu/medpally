@@ -28,6 +28,7 @@ final class WebViewController: UIViewController {
     private var isDeviceRegistered = false
     private var hasAskedForNotifications = false
     private var leftAt: Date?
+    private var signIn: SignIn?
 
     override func loadView() {
         let configuration = WKWebViewConfiguration()
@@ -35,7 +36,11 @@ final class WebViewController: UIViewController {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
         configuration.applicationNameForUserAgent = "MedPallyApp/\(version)"
         // Through a proxy, because the web view would otherwise keep self alive.
-        configuration.userContentController.add(MessageProxy(self), name: "medpally")
+        let proxy = MessageProxy(self)
+        configuration.userContentController.add(proxy, name: "medpally")
+        configuration.userContentController.addScriptMessageHandler(
+            proxy, contentWorld: .page, name: "medpallySignIn"
+        )
 
         webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = self
@@ -187,6 +192,38 @@ final class WebViewController: UIViewController {
         }
     }
 
+    /// Shows Apple's or Google's sheet and answers the page with the token, or
+    /// with nothing when the reader closed it.
+    fileprivate func signIn(_ message: WKScriptMessage) async -> (Any?, String?) {
+        guard message.frameInfo.isMainFrame,
+              let url = message.frameInfo.request.url, Site.contains(url),
+              let body = message.body as? [String: Any],
+              let nonce = body["nonce"] as? String, !nonce.isEmpty,
+              signIn == nil
+        else { return (nil, "Not allowed") }
+
+        let signIn = SignIn(window: view.window)
+        self.signIn = signIn
+        defer { self.signIn = nil }
+        do {
+            let identity: SignIn.Identity
+            switch body["provider"] as? String {
+            case "apple":
+                identity = try await signIn.apple(nonce: nonce)
+            case "google":
+                let clientID = body["clientID"] as? String ?? ""
+                identity = try await signIn.google(clientID: clientID, nonce: nonce)
+            default:
+                return (nil, "Unknown provider")
+            }
+            return (["idToken": identity.idToken, "name": identity.name], nil)
+        } catch SignIn.Failure.cancelled {
+            return (NSNull(), nil)
+        } catch {
+            return (nil, error.localizedDescription)
+        }
+    }
+
     private func openOutside(_ url: URL) {
         if url.scheme == "https" || url.scheme == "http" {
             let safari = SFSafariViewController(url: url)
@@ -271,7 +308,7 @@ extension WebViewController: WKNavigationDelegate, WKUIDelegate {
     }
 }
 
-private final class MessageProxy: NSObject, WKScriptMessageHandler {
+private final class MessageProxy: NSObject, WKScriptMessageHandler, WKScriptMessageHandlerWithReply {
     private weak var target: WebViewController?
 
     init(_ target: WebViewController) {
@@ -283,5 +320,12 @@ private final class MessageProxy: NSObject, WKScriptMessageHandler {
         didReceive message: WKScriptMessage
     ) {
         target?.receive(message)
+    }
+
+    func userContentController(
+        _ controller: WKUserContentController,
+        didReceive message: WKScriptMessage
+    ) async -> (Any?, String?) {
+        await target?.signIn(message) ?? (nil, "Closed")
     }
 }

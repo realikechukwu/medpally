@@ -42,6 +42,18 @@ sudo systemctl daemon-reload && sudo systemctl enable --now medpally-weekly-feat
 
 `manage.py send_featured_notifications --dry-run` shows what would be sent.
 
+## Signing in
+
+Apple and Google are signed in to natively (`SignIn.swift`), and the server
+checks the token each one signs (`apps/accounts/app_sign_in.py`).
+
+- **Apple** needs "Sign in with Apple" ticked for `com.medpally.app` under
+  Identifiers. It needs no key.
+- **Google** needs an OAuth client of type **iOS** for `com.medpally.app`, in the
+  same Google Cloud project as the website's. Put its client ID (not a secret)
+  in `GOOGLE_IOS_CLIENT_ID` on the server. The button appears without a new
+  build.
+
 ## Later releases
 
 Run `ios/release.sh` at least every 12 weeks: TestFlight builds stop opening

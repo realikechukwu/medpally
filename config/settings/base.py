@@ -50,6 +50,7 @@ THIRD_PARTY_APPS = [
     "allauth",
     "allauth.account",
     "allauth.socialaccount",
+    "allauth.socialaccount.providers.apple",
     "allauth.socialaccount.providers.google",
 ]
 
@@ -184,19 +185,35 @@ GOOGLE_OAUTH_CLIENT_SECRET = env("GOOGLE_OAUTH_CLIENT_SECRET", default="")
 # client_id is the empty string, and that button can only fail.
 GOOGLE_OAUTH_ENABLED = bool(GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET)
 
+# The iPhone app signs in natively, so these only say which tokens to accept
+# (see apps.accounts.app_sign_in). Neither is a secret. The Google one is an
+# "iOS" client in the same Google Cloud project; without it the app offers
+# Apple and email only.
+APPLE_APP_ID = "com.medpally.app"
+GOOGLE_IOS_CLIENT_ID = env("GOOGLE_IOS_CLIENT_ID", default="")
+
 SOCIALACCOUNT_PROVIDERS = {
+    "apple": {"APPS": [{"client_id": APPLE_APP_ID, "secret": "", "key": ""}]},
     "google": {
-        "APP": {
-            "client_id": GOOGLE_OAUTH_CLIENT_ID,
-            "secret": GOOGLE_OAUTH_CLIENT_SECRET,
-            "key": "",
-        },
+        "APPS": [
+            {
+                "client_id": GOOGLE_OAUTH_CLIENT_ID,
+                "secret": GOOGLE_OAUTH_CLIENT_SECRET,
+                "key": "",
+            },
+            {
+                "client_id": GOOGLE_IOS_CLIENT_ID,
+                "secret": "",
+                "key": "",
+                "settings": {"hidden": True},
+            },
+        ],
         "SCOPE": ["profile", "email"],
         # offline would hand us a refresh token we have no use for: we read the
         # profile once at signup and never call Google again on the user's
         # behalf. Fewer stored credentials, smaller consent screen.
         "AUTH_PARAMS": {"access_type": "online"},
-    }
+    },
 }
 
 # ---------------------------------------------------------------- email

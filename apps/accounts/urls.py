@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from django.urls import path
 
-from . import views
+from . import app_sign_in, views
 
 app_name = "accounts"
 
@@ -48,5 +48,7 @@ urlpatterns = [
         views.resend_verification,
         name="resend_verification",
     ),
+    path("account/app-sign-in/nonce/", app_sign_in.nonce, name="app_sign_in_nonce"),
+    path("account/app-sign-in/<str:provider>/", app_sign_in.sign_in, name="app_sign_in"),
     path("account/delete/", views.delete_account_confirm, name="delete_account_confirm"),
 ]

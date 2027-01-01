@@ -56,6 +56,8 @@
   --menu-bg: rgba(250, 250, 252, 0.97);
   --menu-gap: rgba(60, 60, 67, 0.08);
   --segment-thumb: #FFFFFF;
+  --apple-bg: #000000;
+  --apple-text: #FFFFFF;
   --google-bg: #FFFFFF;
   --google-hover: #F8F9FA;
   --google-border: #DADCE0;
@@ -115,6 +117,8 @@ html.app[data-appearance=dark] { color-scheme: dark; }
     --menu-bg: rgba(44, 44, 46, 0.97);
     --menu-gap: rgba(0, 0, 0, 0.32);
     --segment-thumb: #636366;
+    --apple-bg: #FFFFFF;
+    --apple-text: #000000;
     --google-bg: #131314;
     --google-hover: #1F1F20;
     --google-border: #8E918F;
@@ -157,6 +161,8 @@ html.app[data-appearance=dark] {
   --menu-bg: rgba(44, 44, 46, 0.97);
   --menu-gap: rgba(0, 0, 0, 0.32);
   --segment-thumb: #636366;
+  --apple-bg: #FFFFFF;
+  --apple-text: #000000;
   --google-bg: #131314;
   --google-hover: #1F1F20;
   --google-border: #8E918F;
@@ -1319,7 +1325,15 @@ body.is-landing { background: var(--brand); }
 }
 .btn-google:hover,
 .auth-shell button[type=submit].btn-google:hover { background: var(--google-hover); color: var(--google-text); }
-.btn-google svg { flex-shrink: 0; }
+.btn-google svg, .btn-apple svg { flex-shrink: 0; }
+/* Apple asks for plain black on light, and plain white on dark. */
+.auth-shell button.btn-apple {
+  display: flex; width: 100%; align-items: center; justify-content: center; gap: 10px;
+  min-height: 50px; margin: 0; padding: 0 16px; border: 0; border-radius: 12px;
+  background: var(--apple-bg); color: var(--apple-text); font-family: inherit; font-size: 17px; font-weight: 600; cursor: pointer;
+}
+.auth-shell button[type=button].btn-google { margin-top: 12px; border: 1px solid var(--google-border); background: var(--google-bg); color: var(--google-text); }
+.auth-shell .btn-apple:disabled, .auth-shell button[type=button].btn-google:disabled { opacity: 0.6; }
 .btn-google:disabled,
 .auth-shell button.btn-google:disabled {
   background: var(--google-off-bg); color: var(--google-off-text); border-color: var(--google-off-border); cursor: not-allowed; opacity: 1;

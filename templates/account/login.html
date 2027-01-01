@@ -6,8 +6,10 @@
 <h1>Sign in to {{ SITE_NAME }}</h1>
 <p class="entrance-lede">This week's papers are ready to read.</p>
 
-{# Google refuses to sign anyone in from inside an app. #}
-{% if not NATIVE_APP %}
+{# Google refuses to sign anyone in from a web page inside an app. #}
+{% if NATIVE_APP %}
+{% include "account/_app_sign_in.html" with label="Continue with" %}
+{% else %}
 {% include "socialaccount/snippets/provider_list.html" with process="login" google_label="Continue with" %}
 <div class="auth-divider"><span>or use your email</span></div>
 {% endif %}
@@ -22,6 +24,6 @@
   <button type="submit">Sign in</button>
 </form>
 
-{% if NATIVE_APP %}<p class="auth-terms">Joined with Google? Use “Forgot password” with the same email address to set a password for the app.</p>{% endif %}
+{% if NATIVE_APP %}<p class="auth-terms"{% if GOOGLE_IOS_CLIENT_ID %} data-without-native-sign-in{% endif %}>Joined with Google? Use “Forgot password” with the same email address to set a password for the app.</p>{% endif %}
 <p class="auth-switch">New to {{ SITE_NAME }}? <a href="{{ signup_url }}">Create an account</a></p>
 {% endblock content %}

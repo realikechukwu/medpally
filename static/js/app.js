@@ -1360,10 +1360,71 @@ function reportNativeScreen() {
   });
 }
 
+// Apple's and Google's sign-in sheets belong to the app. It answers with a
+// signed token saying who the reader is, which the server checks. Versions of
+// the app from before it could do this never see the buttons.
+function nativeSignInHandler() {
+  var handlers = window.webkit && window.webkit.messageHandlers;
+  return handlers && handlers.medpallySignIn;
+}
+
+function revealNativeSignIn() {
+  if (!nativeSignInHandler()) return;
+  document.querySelectorAll("[data-native-sign-in-only]").forEach(function (element) {
+    element.hidden = false;
+  });
+  document.querySelectorAll("[data-without-native-sign-in]").forEach(function (element) {
+    element.hidden = true;
+  });
+}
+
+async function nativeSignIn(form) {
+  var failed = "We couldn't sign you in just now. Please try again.";
+  var csrf = form.querySelector('[name="csrfmiddlewaretoken"]').value;
+  async function post(url, fields) {
+    var response = await window.fetch(url, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "X-CSRFToken": csrf },
+      body: new URLSearchParams(fields),
+    });
+    return response.json();
+  }
+  var button = form.querySelector("button");
+  button.disabled = true;
+  try {
+    var started = await post("/account/app-sign-in/nonce/", {});
+    // Null when the reader closed the sheet, which needs no comment.
+    var result = await nativeSignInHandler().postMessage({
+      provider: form.dataset.nativeSignIn,
+      clientID: form.dataset.clientId || "",
+      nonce: started.nonce,
+    });
+    if (!result) return;
+    var done = await post(form.action, {
+      id_token: result.idToken,
+      name: result.name || "",
+      process: form.dataset.process || "login",
+    });
+    if (done.redirect) window.location.assign(done.redirect);
+    else showToast(done.error || failed);
+  } catch (error) {
+    showToast(failed);
+  } finally {
+    button.disabled = false;
+  }
+}
+
 function initNativeApp() {
   if (!document.documentElement.hasAttribute("data-native-app")) return;
   reportNativeScreen();
   document.addEventListener("medpally:page-change", reportNativeScreen);
+  revealNativeSignIn();
+  document.addEventListener("medpally:page-change", revealNativeSignIn);
+  document.addEventListener("click", function (event) {
+    var button = event.target.closest("[data-native-sign-in] button");
+    if (button) nativeSignIn(button.form);
+  });
   // Saving and liking are the two taps worth feeling.
   document.addEventListener("htmx:beforeRequest", function (event) {
     var path = event.detail.requestConfig ? event.detail.requestConfig.path : "";

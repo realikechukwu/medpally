@@ -39,6 +39,7 @@ def site(request: HttpRequest) -> dict[str, Any]:
         "FIND_BASE_URL": settings.FIND_BASE_URL,
         "AI_CARDIO_BASE_URL": settings.AI_CARDIO_BASE_URL,
         "GOOGLE_OAUTH_ENABLED": settings.GOOGLE_OAUTH_ENABLED,
+        "GOOGLE_IOS_CLIENT_ID": settings.GOOGLE_IOS_CLIENT_ID,
         "NATIVE_APP": is_native_app(request),
     }
     user = getattr(request, "user", None)

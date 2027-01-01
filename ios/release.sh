@@ -40,7 +40,7 @@ xcodebuild -quiet -project MedPally.xcodeproj -scheme MedPally \
   -destination 'generic/platform=iOS' -archivePath build/MedPally.xcarchive \
   CURRENT_PROJECT_VERSION="$build" CODE_SIGNING_ALLOWED=NO archive
 # The export signs with whatever permissions the archived app carries, so give
-# it the push notification one.
+# it those for notifications and Sign in with Apple.
 codesign --force --sign - --entitlements MedPally/MedPally.entitlements \
   build/MedPally.xcarchive/Products/Applications/MedPally.app
 xcodebuild -quiet -exportArchive -archivePath build/MedPally.xcarchive \

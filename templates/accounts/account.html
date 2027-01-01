@@ -82,7 +82,28 @@
     <section class="account-section" aria-labelledby="signing-in-title">
       <h2 class="account-section-title" id="signing-in-title">Signing in</h2>
       <div class="account-rows">
-        {% if google or GOOGLE_OAUTH_ENABLED and not NATIVE_APP %}
+        {% if apple or NATIVE_APP %}
+        <div class="account-row account-line"{% if not apple %} data-native-sign-in-only hidden{% endif %}>
+          <div class="account-row-label">Apple</div>
+          {% if apple %}
+          <div class="account-line-state">Connected</div>
+          {% else %}
+          <form method="post" action="{% url 'accounts:app_sign_in' 'apple' %}" data-native-sign-in="apple" data-process="connect">
+            {% csrf_token %}
+            <button type="button" class="account-action" aria-label="Connect Apple">Connect</button>
+          </form>
+          {% endif %}
+        </div>
+        {% endif %}
+        {% if not google and NATIVE_APP and GOOGLE_IOS_CLIENT_ID %}
+        <div class="account-row account-line" data-native-sign-in-only hidden>
+          <div class="account-row-label">Google</div>
+          <form method="post" action="{% url 'accounts:app_sign_in' 'google' %}" data-native-sign-in="google" data-client-id="{{ GOOGLE_IOS_CLIENT_ID }}" data-process="connect">
+            {% csrf_token %}
+            <button type="button" class="account-action" aria-label="Connect Google">Connect</button>
+          </form>
+        </div>
+        {% elif google or GOOGLE_OAUTH_ENABLED and not NATIVE_APP %}
         <div class="account-row account-line">
           <div class="account-row-label">Google</div>
           {% if google %}
