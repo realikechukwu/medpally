@@ -56,6 +56,13 @@
   --menu-bg: rgba(250, 250, 252, 0.97);
   --menu-gap: rgba(60, 60, 67, 0.08);
   --segment-thumb: #FFFFFF;
+  --google-bg: #FFFFFF;
+  --google-hover: #F8F9FA;
+  --google-border: #DADCE0;
+  --google-text: #3C4043;
+  --google-off-bg: #F5F5F5;
+  --google-off-border: #E2E2E2;
+  --google-off-text: #8A8D91;
   --toast-bg: rgba(28, 28, 30, 0.9);
   --shadow-menu: 0 12px 40px rgba(0, 0, 0, 0.16), 0 0 0 0.5px rgba(0, 0, 0, 0.08);
 
@@ -70,9 +77,14 @@
 }
 
 html.app { color-scheme: light dark; }
+html.app[data-appearance=light] { color-scheme: light; }
+html.app[data-appearance=dark] { color-scheme: dark; }
 
+/* Dark comes from the system, unless Light is chosen on the Account page, or
+   from choosing Dark there. CSS can't share one block between a media query
+   and a selector, so the palette is written twice; a test keeps them equal. */
 @media (prefers-color-scheme: dark) {
-  html.app {
+  html.app:not([data-appearance=light]) {
     --bg: #000000;
     --bg-grouped: #000000;
     --bg-elevated: #1C1C1E;
@@ -103,9 +115,57 @@ html.app { color-scheme: light dark; }
     --menu-bg: rgba(44, 44, 46, 0.97);
     --menu-gap: rgba(0, 0, 0, 0.32);
     --segment-thumb: #636366;
+    --google-bg: #131314;
+    --google-hover: #1F1F20;
+    --google-border: #8E918F;
+    --google-text: #E3E3E3;
+    --google-off-bg: #1C1C1E;
+    --google-off-border: #3A3A3C;
+    --google-off-text: #8E8E93;
     --toast-bg: rgba(58, 58, 60, 0.94);
     --shadow-menu: 0 12px 40px rgba(0, 0, 0, 0.55), 0 0 0 0.5px rgba(255, 255, 255, 0.1);
   }
+}
+html.app[data-appearance=dark] {
+  --bg: #000000;
+  --bg-grouped: #000000;
+  --bg-elevated: #1C1C1E;
+  --bg-secondary: #1C1C1E;
+  --label: #FFFFFF;
+  --label-body: rgba(235, 235, 245, 0.86);
+  --label-2: rgba(235, 235, 245, 0.6);
+  --label-3: rgba(235, 235, 245, 0.3);
+  --separator: rgba(84, 84, 88, 0.65);
+  --fill: rgba(120, 120, 128, 0.36);
+  --fill-3: rgba(118, 118, 128, 0.24);
+  --fill-4: rgba(118, 118, 128, 0.18);
+  --gray: #8E8E93;
+  --tint: #6DBBDB;
+  --tint-fill: #2A7FA1;
+  --tint-fill-hover: #3290B5;
+  --tint-soft: rgba(109, 187, 219, 0.16);
+  --red: #FF453A;
+  --red-text: #FF6961;
+  --star: #F5A623;
+  --field-border: #6C6C70;
+  --field-placeholder: #98989F;
+  --red-soft: rgba(255, 69, 58, 0.18);
+  --green: #30D158;
+  --green-soft: rgba(48, 209, 88, 0.18);
+  --bar-bg: rgba(22, 22, 23, 0.8);
+  --bar-bg-grouped: rgba(22, 22, 23, 0.8);
+  --menu-bg: rgba(44, 44, 46, 0.97);
+  --menu-gap: rgba(0, 0, 0, 0.32);
+  --segment-thumb: #636366;
+  --google-bg: #131314;
+  --google-hover: #1F1F20;
+  --google-border: #8E918F;
+  --google-text: #E3E3E3;
+  --google-off-bg: #1C1C1E;
+  --google-off-border: #3A3A3C;
+  --google-off-text: #8E8E93;
+  --toast-bg: rgba(58, 58, 60, 0.94);
+  --shadow-menu: 0 12px 40px rgba(0, 0, 0, 0.55), 0 0 0 0.5px rgba(255, 255, 255, 0.1);
 }
 
 * { box-sizing: border-box; }
@@ -712,7 +772,8 @@ a.inset-row:active, button.inset-row:active, label.inset-row:active { background
 .account-hint { margin: 10px 0 0; color: var(--label-body); font-size: 14px; line-height: 1.45; }
 
 .account-rows { border-bottom: 1px solid var(--separator); }
-.account-person { display: flex; align-items: center; gap: 14px; padding: 4px 0 18px; }
+.account-person { display: flex; align-items: center; gap: 14px; padding: 4px 0 0; }
+.account-person + .account-rows { margin-top: 18px; }
 .account-person-copy, .account-row-copy { flex: 1; min-width: 0; }
 .account-name { margin: 0; font-size: 20px; font-weight: 600; line-height: 25px; overflow-wrap: anywhere; }
 .account-row {
@@ -728,8 +789,24 @@ a.inset-row:active, button.inset-row:active, label.inset-row:active { background
   font-family: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer;
 }
 @media (hover: hover) { .account-action:hover { text-decoration: underline; } }
-.account-action-danger { color: var(--red); font-weight: 500; }
-.account-exits { display: flex; justify-content: space-between; margin-top: 14px; }
+.account-section-title { margin: 28px 0 8px; font-size: 18px; font-weight: 600; line-height: 24px; }
+.account-section .segmented { margin-top: 0; }
+/* One line each: what it is, then its state or the one thing to do about it. */
+.account-line { min-height: 52px; padding: 4px 0; }
+.account-line .account-row-label { font-weight: 500; }
+.account-line-state { color: var(--label-body); font-size: 15px; line-height: 20px; text-align: right; overflow-wrap: anywhere; }
+.account-exits { display: flex; flex-direction: column; align-items: stretch; gap: 12px; margin-top: 24px; }
+.account-sign-out {
+  width: 100%; min-height: 48px; padding: 0 20px; border: 0; border-radius: 12px;
+  background: var(--fill-3); color: var(--label);
+  font-family: inherit; font-size: 16px; font-weight: 600; cursor: pointer;
+}
+.account-sign-out:active { opacity: 0.6; }
+.account-delete {
+  display: inline-flex; align-items: center; align-self: center; min-height: 44px; padding: 0 12px;
+  color: var(--label-body); font-size: 14px;
+}
+@media (hover: hover) { .account-delete:hover { text-decoration: underline; } }
 
 .account-panel { min-width: 0; padding: 20px; border-radius: 14px; background: var(--bg-secondary); }
 .account-panel-title { margin: 0 0 14px; font-size: 22px; font-weight: 600; line-height: 28px; }
@@ -1217,26 +1294,18 @@ body.is-landing { background: var(--brand); }
 .btn-google,
 .auth-shell button[type=submit].btn-google {
   display: flex; width: 100%; align-items: center; justify-content: center; gap: 10px;
-  min-height: 50px; margin-top: 0; padding: 0 16px; border: 1px solid #dadce0; border-radius: 12px;
-  background: #fff; color: #3c4043; font-family: inherit; font-size: 17px; font-weight: 600; cursor: pointer;
+  min-height: 50px; margin-top: 0; padding: 0 16px; border: 1px solid var(--google-border); border-radius: 12px;
+  background: var(--google-bg); color: var(--google-text); font-family: inherit; font-size: 17px; font-weight: 600; cursor: pointer;
 }
 .btn-google:hover,
-.auth-shell button[type=submit].btn-google:hover { background: #f8f9fa; color: #3c4043; }
+.auth-shell button[type=submit].btn-google:hover { background: var(--google-hover); color: var(--google-text); }
 .btn-google svg { flex-shrink: 0; }
 .btn-google:disabled,
 .auth-shell button.btn-google:disabled {
-  background: #f5f5f5; color: #8a8d91; border-color: #e2e2e2; cursor: not-allowed; opacity: 1;
+  background: var(--google-off-bg); color: var(--google-off-text); border-color: var(--google-off-border); cursor: not-allowed; opacity: 1;
 }
 .btn-google:disabled svg { opacity: 0.45; }
 .provider-coming-soon { font-size: 11px; font-weight: 700; color: #75787c; }
-@media (prefers-color-scheme: dark) {
-  html.app .btn-google,
-  html.app .auth-shell button[type=submit].btn-google { background: #131314; border-color: #8e918f; color: #e3e3e3; }
-  html.app .btn-google:hover,
-  html.app .auth-shell button[type=submit].btn-google:hover { background: #1f1f20; color: #e3e3e3; }
-  html.app .btn-google:disabled,
-  html.app .auth-shell button.btn-google:disabled { background: #1c1c1e; border-color: #3a3a3c; color: #8e8e93; }
-}
 
 /* ---------------------------------------------------------------- delete confirm */
 

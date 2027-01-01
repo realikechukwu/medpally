@@ -1,16 +1,19 @@
 {% load static %}<!doctype html>
-<html lang="en" class="app">
+<html lang="en" class="app"{% if APPEARANCE == "light" or APPEARANCE == "dark" %} data-appearance="{{ APPEARANCE }}"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>{% block title %}{{ SITE_NAME }}{% endblock %}</title>
   <meta name="description" content="{% block meta_description %}The week's research from the journals you actually read, summarised into a few lines you can scan on the ward.{% endblock %}">
 
-  {# The bar the browser paints around the page follows the system appearance, #}
+  {# The bar the browser paints around the page follows the appearance in use, #}
   {# except on the landing page, which is a full-bleed brand-coloured hero.    #}
-  <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="{% block theme_color %}#FFFFFF{% endblock %}">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="{% block theme_color_dark %}#000000{% endblock %}">
+  <meta name="color-scheme" content="{% if APPEARANCE == "light" or APPEARANCE == "dark" %}{{ APPEARANCE }}{% else %}light dark{% endif %}">
+  <meta name="theme-color" media="{% if APPEARANCE == "light" %}all{% elif APPEARANCE == "dark" %}not all{% else %}(prefers-color-scheme: light){% endif %}" content="{% block theme_color %}#FFFFFF{% endblock %}">
+  <meta name="theme-color" media="{% if APPEARANCE == "dark" %}all{% elif APPEARANCE == "light" %}not all{% else %}(prefers-color-scheme: dark){% endif %}" content="{% block theme_color_dark %}#000000{% endblock %}">
+
+  {# Keeps iPhones from underlining emails and numbers as if they were links. #}
+  <meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
 
   <link rel="manifest" href="{% url 'manifest' %}">
   <link rel="icon" href="{% static 'img/brand/favicon.ico' %}" sizes="32x32">

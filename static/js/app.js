@@ -530,6 +530,7 @@ function hydratePage() {
   initScrollEffects();
   initFlashMessages();
   applyWeekState();
+  syncAppearanceControl();
   focusOpenEditor();
   if (window.htmx) window.htmx.process(document.getElementById("app-main"));
   document.dispatchEvent(new CustomEvent("medpally:page-change"));
@@ -1267,6 +1268,66 @@ function initShowPassword() {
   });
 }
 
+// Light, dark or automatic. The choice lives on <html>, which the server fills
+// in from a cookie on every full load; in-app navigation never replaces it.
+function currentAppearance() {
+  return document.documentElement.getAttribute("data-appearance") || "automatic";
+}
+
+// Screens kept or cached from before a change still show the old choice.
+function syncAppearanceControl() {
+  var choice = currentAppearance();
+  document.querySelectorAll("[data-appearance-form] button").forEach(function (button) {
+    button.classList.toggle("is-selected", button.value === choice);
+    button.setAttribute("aria-pressed", button.value === choice ? "true" : "false");
+  });
+}
+
+function applyAppearance(choice) {
+  var root = document.documentElement;
+  var automatic = choice === "automatic";
+  if (automatic) root.removeAttribute("data-appearance");
+  else root.setAttribute("data-appearance", choice);
+  var scheme = document.querySelector('meta[name="color-scheme"]');
+  if (scheme) scheme.content = automatic ? "light dark" : choice;
+  // base.html writes the light one first, then the dark one.
+  document.querySelectorAll('meta[name="theme-color"]').forEach(function (meta, index) {
+    var own = index === 0 ? "light" : "dark";
+    meta.media = automatic ? "(prefers-color-scheme: " + own + ")" : own === choice ? "all" : "not all";
+  });
+  syncAppearanceControl();
+}
+
+function initAppearance() {
+  // One at a time, so quick taps are saved in the order they were made.
+  var saving = Promise.resolve();
+  var savedChoice = currentAppearance();
+  document.addEventListener("submit", function (event) {
+    var form = event.target.closest("[data-appearance-form]");
+    if (!form || !event.submitter) return;
+    event.preventDefault();
+    var choice = event.submitter.value;
+    var body = new FormData(form);
+    body.set("appearance", choice);
+    applyAppearance(choice);
+    saving = saving.then(function () {
+      return window.fetch(form.action, {
+        method: "POST",
+        body: body,
+        credentials: "same-origin",
+        headers: { "X-MedPally-Navigation": "1" },
+      });
+    }).then(function (response) {
+      if (response.status !== 204) throw new Error("Appearance not saved");
+      savedChoice = choice;
+    }).catch(function () {
+      // Leave a newer choice alone; its own request is still to come.
+      if (currentAppearance() === choice) applyAppearance(savedChoice);
+      showToast("Couldn't save that. Check your connection and try again.");
+    });
+  });
+}
+
 // The service worker is what makes MedPally installable, and it keeps an
 // offline notice to hand. Registration is best-effort: nothing on the page
 // waits on it, and a browser without support simply carries on.
@@ -1289,6 +1350,7 @@ document.addEventListener("DOMContentLoaded", function () {
   applyWeekState();
   initAuthSubmitLoading();
   initShowPassword();
+  initAppearance();
   initTabNavigation();
   initAppFormSubmissions();
   initServiceWorker();

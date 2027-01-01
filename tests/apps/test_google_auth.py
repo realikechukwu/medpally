@@ -131,6 +131,12 @@ def test_account_page_offers_to_connect_google_until_it_is_connected(client):
     assert "process=connect" not in body
     assert "Connected as reader@gmail.com" in body
 
+    # Already on the page as the reader's own address, so not said twice.
+    SocialAccount.objects.update(extra_data={"email": "Reader@example.com"})
+    body = client.get(reverse("accounts:account")).content.decode()
+    assert "Connected</div>" in body
+    assert "Connected as" not in body
+
 
 @override_settings(GOOGLE_OAUTH_ENABLED=False)
 def test_account_page_leaves_google_out_when_it_is_not_configured(client):

@@ -25,7 +25,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.catalog.models import Journal, SpecialtyJournal
-from apps.common.context_processors import initials
+from apps.common.context_processors import APPEARANCE_CHOICES, APPEARANCE_COOKIE, initials
 
 from . import services
 from .forms import FrequencyForm, JournalsForm, ProfileForm
@@ -303,12 +303,46 @@ def account(request: HttpRequest) -> HttpResponse:
             "google": google,
             "google_email": google.extra_data.get("email", "") if google else "",
             "editing": editing,
+            "appearance_choices": APPEARANCE_CHOICES,
             "initials": initials(profile.full_name, request.user.email),
             "bar_title": "Account",
             "active_tab": "account",
             **(_account_editor(request, editing) if editing else {}),
         },
     )
+
+
+@login_required
+@require_POST
+def set_appearance(request: HttpRequest) -> HttpResponse:
+    """Light, dark, or whatever the device is set to.
+
+    A cookie rather than a profile field, because the choice belongs to the
+    device: a dark phone and a light laptop are both right. The server sets it
+    because Safari drops cookies set by scripts after a week, and reads it so
+    that a page never flashes in the wrong colours first.
+    """
+    choice = request.POST.get("appearance", "")
+    if choice not in dict(APPEARANCE_CHOICES):
+        return HttpResponse(status=400)
+    # app.js has already changed the colours and only needs the cookie.
+    response = (
+        HttpResponse(status=204)
+        if request.headers.get("X-MedPally-Navigation")
+        else redirect("accounts:account")
+    )
+    if choice == "automatic":
+        response.delete_cookie(APPEARANCE_COOKIE, samesite="Lax")
+    else:
+        response.set_cookie(
+            APPEARANCE_COOKIE,
+            choice,
+            max_age=60 * 60 * 24 * 365,
+            samesite="Lax",
+            secure=request.is_secure(),
+            httponly=True,
+        )
+    return response
 
 
 @login_required

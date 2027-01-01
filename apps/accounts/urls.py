@@ -42,6 +42,7 @@ urlpatterns = [
         name="settings_notifications",
     ),
     path("account/", views.account, name="account"),
+    path("account/appearance/", views.set_appearance, name="set_appearance"),
     path(
         "account/resend-verification/",
         views.resend_verification,

@@ -21,67 +21,78 @@
   {% if editing %}{% include "accounts/_account_editor.html" %}{% endif %}
 
   <div>
-    <section class="account-rows" aria-label="Your details">
+    <section aria-label="Your details">
       <div class="account-person">
         <span class="avatar avatar-lg" aria-hidden="true">{{ initials }}</span>
         <div class="account-person-copy">
           <h2 class="account-name">{{ profile.full_name|default:"Add your name" }}</h2>
           {% if profile.workplace %}<div class="account-row-detail">{{ profile.workplace }}</div>{% endif %}
+          {% if email_verified %}<div class="account-row-detail">{{ request.user.email }}</div>{% endif %}
         </div>
         <a data-app-nav class="account-action" href="{% url 'accounts:settings_profile' %}" aria-label="Edit name and workplace">Edit</a>
       </div>
-
-      <div class="account-row">
-        <div class="account-row-copy">
-          <div class="account-row-label">{% if email_verified %}Email{% else %}Confirm your email{% endif %}</div>
-          <div class="account-row-detail">{{ request.user.email }}</div>
+      {# A confirmed address is the normal case, so only the other one speaks up. #}
+      {% if not email_verified %}
+      <div class="account-rows">
+        <div class="account-row">
+          <div class="account-row-copy">
+            <div class="account-row-label">Confirm your email</div>
+            <div class="account-row-detail">{{ request.user.email }}</div>
+          </div>
+          <form method="post" action="{% url 'accounts:resend_verification' %}">
+            {% csrf_token %}
+            <button type="submit" class="account-action">Resend link</button>
+          </form>
         </div>
-        {# A confirmed address is the normal case, so only the other one speaks up. #}
-        {% if not email_verified %}
-        <form method="post" action="{% url 'accounts:resend_verification' %}">
-          {% csrf_token %}
-          <button type="submit" class="account-action">Resend link</button>
-        </form>
-        {% endif %}
-      </div>
-
-      {% if request.user.has_usable_password %}
-      <div class="account-row">
-        <div class="account-row-copy"><div class="account-row-label">Password</div></div>
-        <a class="account-action" href="{% url 'account_change_password' %}" aria-label="Change password">Change</a>
-      </div>
-      {% else %}
-      <div class="account-row">
-        <div class="account-row-copy">
-          <div class="account-row-label">Password</div>
-          <div class="account-row-detail">Not set</div>
-        </div>
-        <a class="account-action" href="{% url 'account_set_password' %}" aria-label="Set a password">Set</a>
       </div>
       {% endif %}
+    </section>
 
-      {% if google or GOOGLE_OAUTH_ENABLED %}
-      <div class="account-row">
-        <div class="account-row-copy">
+    <section class="account-section" aria-labelledby="appearance-title">
+      <h2 class="account-section-title" id="appearance-title">Appearance</h2>
+      {# Plain submits, so it works without app.js, which applies it in place. #}
+      <form method="post" action="{% url 'accounts:set_appearance' %}" class="segmented" data-appearance-form>
+        {% csrf_token %}
+        {% for value, label in appearance_choices %}
+        <button type="submit" name="appearance" value="{{ value }}" class="segmented-item{% if APPEARANCE == value %} is-selected{% endif %}" aria-pressed="{% if APPEARANCE == value %}true{% else %}false{% endif %}">{{ label }}</button>
+        {% endfor %}
+      </form>
+    </section>
+
+    <section class="account-section" aria-labelledby="signing-in-title">
+      <h2 class="account-section-title" id="signing-in-title">Signing in</h2>
+      <div class="account-rows">
+        {% if google or GOOGLE_OAUTH_ENABLED %}
+        <div class="account-row account-line">
           <div class="account-row-label">Google</div>
-          <div class="account-row-detail">{% if google %}Connected{% if google_email %} as {{ google_email }}{% endif %}{% else %}Not connected{% endif %}</div>
+          {% if google %}
+          {# The address only when it isn't the one already shown above. #}
+          <div class="account-line-state">Connected{% if google_email and google_email|lower != request.user.email|lower %} as {{ google_email }}{% endif %}</div>
+          {% else %}
+          <form method="post" action="{% provider_login_url 'google' process='connect' %}">
+            {% csrf_token %}
+            <button type="submit" class="account-action" aria-label="Connect Google">Connect</button>
+          </form>
+          {% endif %}
         </div>
-        {% if not google %}
-        <form method="post" action="{% provider_login_url 'google' process='connect' %}">
-          {% csrf_token %}
-          <button type="submit" class="account-action" aria-label="Connect Google">Connect</button>
-        </form>
         {% endif %}
+        <div class="account-row account-line">
+          <div class="account-row-label">Password</div>
+          {% if request.user.has_usable_password %}
+          <a class="account-action" href="{% url 'account_change_password' %}" aria-label="Change password">Change</a>
+          {% else %}
+          <a class="account-action" href="{% url 'account_set_password' %}" aria-label="Set a password">Set</a>
+          {% endif %}
+        </div>
       </div>
-      {% endif %}
     </section>
 
     <div class="account-exits">
       <form method="post" action="{% url 'account_logout' %}">
         {% csrf_token %}
-        <button type="submit" class="account-action">Sign out</button>
+        <button type="submit" class="account-sign-out">Sign out</button>
       </form>
-      <a href="{% url 'accounts:delete_account_confirm' %}" class="account-action account-action-danger">Delete account</a>
+      <a href="{% url 'accounts:delete_account_confirm' %}" class="account-delete">Delete account</a>
     </div>
   </div>
 </div>

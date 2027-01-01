@@ -3,6 +3,15 @@ from typing import Any
 from django.conf import settings
 from django.http import HttpRequest
 
+APPEARANCE_COOKIE = "appearance"
+# "automatic" follows the device, and is what having no cookie means.
+APPEARANCE_CHOICES = [("automatic", "Automatic"), ("light", "Light"), ("dark", "Dark")]
+
+
+def appearance(request: HttpRequest) -> str:
+    value = request.COOKIES.get(APPEARANCE_COOKIE, "")
+    return value if value in {"light", "dark"} else "automatic"
+
 
 def initials(full_name: str, email: str) -> str:
     basis = full_name.strip() or email
@@ -15,6 +24,7 @@ def initials(full_name: str, email: str) -> str:
 def site(request: HttpRequest) -> dict[str, Any]:
     context: dict[str, Any] = {
         "SITE_NAME": settings.SITE_NAME,
+        "APPEARANCE": appearance(request),
         "SITE_BASE_URL": settings.SITE_BASE_URL,
         "MARKETING_BASE_URL": settings.MARKETING_BASE_URL,
         "FIND_BASE_URL": settings.FIND_BASE_URL,
