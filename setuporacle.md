@@ -151,7 +151,7 @@ DOMAIN=oracle-test.medpally.com
 DJANGO_ALLOWED_HOSTS=oracle-test.medpally.com,web.medpally.com,medpally.com,www.medpally.com
 DJANGO_CSRF_TRUSTED_ORIGINS=https://oracle-test.medpally.com,https://web.medpally.com,https://medpally.com,https://www.medpally.com
 SITE_BASE_URL=https://oracle-test.medpally.com
-MARKETING_BASE_URL=https://web.medpally.com
+MARKETING_BASE_URL=https://medpally.com
 MARKETING_HOSTS=web.medpally.com,medpally.com,www.medpally.com
 ```
 

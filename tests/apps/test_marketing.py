@@ -15,7 +15,7 @@ PUBLIC_SETTINGS = override_settings(
     ALLOWED_HOSTS=["testserver", *MARKETING_HOSTS],
     MARKETING_HOSTS=MARKETING_HOSTS,
     SITE_BASE_URL="https://app.medpally.com",
-    MARKETING_BASE_URL="https://web.medpally.com",
+    MARKETING_BASE_URL="https://medpally.com",
 )
 
 
@@ -121,14 +121,15 @@ def test_unfinished_signed_in_reader_can_view_the_public_site(client):
 
 
 @PUBLIC_SETTINGS
-def test_marketing_discovery_files_use_the_current_host(client):
-    robots = client.get("/robots.txt", HTTP_HOST="web.medpally.com", secure=True)
-    sitemap = client.get("/sitemap.xml", HTTP_HOST="web.medpally.com", secure=True)
+@pytest.mark.parametrize("host", ["web.medpally.com", "medpally.com"])
+def test_every_host_points_search_engines_at_the_main_address(client, host):
+    robots = client.get("/robots.txt", HTTP_HOST=host, secure=True)
+    sitemap = client.get("/sitemap.xml", HTTP_HOST=host, secure=True)
+    privacy = client.get("/privacy/", HTTP_HOST=host, secure=True)
 
-    assert robots.status_code == 200
-    assert b"Sitemap: https://web.medpally.com/sitemap.xml" in robots.content
-    assert sitemap.status_code == 200
-    assert b"<loc>https://web.medpally.com/privacy/</loc>" in sitemap.content
+    assert b"Sitemap: https://medpally.com/sitemap.xml" in robots.content
+    assert b"<loc>https://medpally.com/privacy/</loc>" in sitemap.content
+    assert b'<link rel="canonical" href="https://medpally.com/privacy/">' in privacy.content
 
 
 @PUBLIC_SETTINGS

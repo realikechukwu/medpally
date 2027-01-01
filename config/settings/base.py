@@ -21,7 +21,7 @@ CSRF_TRUSTED_ORIGINS = env.list("DJANGO_CSRF_TRUSTED_ORIGINS", default=[])
 
 SITE_NAME = env("SITE_NAME", default="MedPally")
 SITE_BASE_URL = env("SITE_BASE_URL", default="http://localhost:8000")
-MARKETING_BASE_URL = env("MARKETING_BASE_URL", default="https://web.medpally.com")
+MARKETING_BASE_URL = env("MARKETING_BASE_URL", default="https://medpally.com")
 MARKETING_HOSTS = frozenset(
     env.list(
         "MARKETING_HOSTS",

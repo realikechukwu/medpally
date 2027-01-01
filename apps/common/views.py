@@ -1,5 +1,6 @@
 import hashlib
 
+from django.conf import settings
 from django.db import connection
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
@@ -48,18 +49,16 @@ def marketing_ai_summaries(request: HttpRequest) -> HttpResponse:
 
 @cache_control(public=True, max_age=3600)
 def marketing_robots(request: HttpRequest) -> HttpResponse:
-    base_url = f"{request.scheme}://{request.get_host()}"
-    body = f"User-agent: *\nAllow: /\n\nSitemap: {base_url}/sitemap.xml\n"
+    body = f"User-agent: *\nAllow: /\n\nSitemap: {settings.MARKETING_BASE_URL}/sitemap.xml\n"
     return HttpResponse(body, content_type="text/plain")
 
 
 @cache_control(public=True, max_age=3600)
 def marketing_sitemap(request: HttpRequest) -> HttpResponse:
-    base_url = f"{request.scheme}://{request.get_host()}"
     return render(
         request,
         "marketing/sitemap.xml",
-        {"base_url": base_url},
+        {"base_url": settings.MARKETING_BASE_URL},
         content_type="application/xml",
     )
 
