@@ -2,11 +2,14 @@
   A modal dialog, so everything behind it is out of reach: a tap outside closes
   it and does nothing else. The dialog itself is the dimmed area; the panel is
   the sheet. Nothing applies until the button, which app.js keeps counting.
+
+  The dialog takes the focus itself. Anything inside the panel is still below
+  the screen at that moment, and the browser would scroll it into view.
 {% endcomment %}
-<dialog class="sheet" id="feed-filter" data-sheet aria-labelledby="feed-filter-title">
+<dialog class="sheet" id="feed-filter" data-sheet tabindex="-1" aria-labelledby="feed-filter-title">
   <form class="sheet-panel" method="get" action="{% url 'feed:list' %}" data-feed-filter data-count-url="{% url 'feed:count' %}">
     <div class="sheet-head" data-sheet-handle>
-      <h2 id="feed-filter-title" tabindex="-1" autofocus>Filter</h2>
+      <h2 id="feed-filter-title">Filter</h2>
       <button type="button" class="sheet-close" data-sheet-close>Close</button>
       <button type="button" class="sheet-reset" data-filter-reset>Reset</button>
     </div>

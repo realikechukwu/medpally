@@ -69,7 +69,14 @@ final class RootViewController: UIViewController, UITabBarDelegate {
 
     private func show(_ screen: WebViewController.Screen) {
         view.window?.overrideUserInterfaceStyle = screen.appearance
-        tabBar.isHidden = screen.tab.isEmpty
+        // Gone at once, since a sheet may be rising over it, but back gently.
+        if screen.tab.isEmpty {
+            tabBar.isHidden = true
+        } else if tabBar.isHidden {
+            UIView.transition(with: tabBar, duration: 0.2, options: .transitionCrossDissolve) {
+                self.tabBar.isHidden = false
+            }
+        }
         tabBar.selectedItem = Self.tabs.firstIndex { $0.path == screen.tab }
             .flatMap { tabBar.items?[$0] }
         view.setNeedsLayout()

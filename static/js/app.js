@@ -292,8 +292,25 @@ function initMenus() {
 
 // Sheets are modal dialogs, so the browser keeps taps and focus off the page
 // behind. This opens them and closes them by a tap outside or a pull down.
+// is-shown slides the panel; the dialog itself closes once that has finished.
 function closeSheets() {
-  document.querySelectorAll("dialog[data-sheet][open]").forEach(function (sheet) { sheet.close(); });
+  document.querySelectorAll("dialog[data-sheet][open]").forEach(function (sheet) {
+    sheet.classList.remove("is-shown");
+    sheet.close();
+  });
+}
+
+async function slideSheetAway(sheet) {
+  if (!sheet.classList.contains("is-shown")) return;
+  sheet.classList.remove("is-shown");
+  // A browser can pause animations, so never wait on them for long.
+  await Promise.race([
+    Promise.allSettled(sheet.getAnimations({ subtree: true }).map(function (animation) {
+      return animation.finished;
+    })),
+    new Promise(function (resolve) { window.setTimeout(resolve, 400); }),
+  ]);
+  if (sheet.open) sheet.close();
 }
 
 function initSheets() {
@@ -309,12 +326,23 @@ function initSheets() {
         if (form.matches("[data-feed-filter]")) showFilterCount(form, null);
       });
       sheet.showModal();
+      sheet.focus({ preventScroll: true });
       reportNativeScreen();
+      // Settle it below the screen first, so there is somewhere to slide from.
+      sheet.getBoundingClientRect();
+      sheet.classList.add("is-shown");
       return;
     }
-    if (event.target.matches("dialog[data-sheet]") || event.target.closest("[data-sheet-close]")) closeSheets();
+    if (event.target.matches("dialog[data-sheet]") || event.target.closest("[data-sheet-close]")) {
+      slideSheetAway(event.target.closest("dialog"));
+    }
   });
-  // close does not bubble, so listen during capture.
+  // Escape. Like close, cancel does not bubble.
+  document.addEventListener("cancel", function (event) {
+    if (!event.target.matches("dialog[data-sheet].is-shown")) return;
+    event.preventDefault();
+    slideSheetAway(event.target);
+  }, true);
   document.addEventListener("close", function (event) {
     if (event.target.matches("dialog[data-sheet]")) reportNativeScreen();
   }, true);
@@ -326,6 +354,7 @@ function initSheets() {
     var startY = event.clientY;
     var pulled = 0;
     handle.setPointerCapture(event.pointerId);
+    panel.style.transition = "none";
     function move(moving) {
       pulled = Math.max(0, moving.clientY - startY);
       panel.style.transform = "translateY(" + pulled + "px)";
@@ -334,8 +363,11 @@ function initSheets() {
       handle.removeEventListener("pointermove", move);
       handle.removeEventListener("pointerup", end);
       handle.removeEventListener("pointercancel", end);
+      // Carries on from where the finger let go, either away or back up.
+      panel.getBoundingClientRect();
+      panel.style.transition = "";
       panel.style.transform = "";
-      if (pulled > 90) closeSheets();
+      if (pulled > 90) slideSheetAway(panel.closest("dialog"));
     }
     handle.addEventListener("pointermove", move);
     handle.addEventListener("pointerup", end);
@@ -392,14 +424,14 @@ function initFeedFilter() {
     reset.form.querySelector('[name="sort"][value="feed"]').checked = true;
     recount(reset.form);
   });
-  document.addEventListener("submit", function (event) {
+  document.addEventListener("submit", async function (event) {
     var form = event.target.closest("form[data-feed-filter]");
     if (!form) return;
     event.preventDefault();
     if (counting) counting.abort();
     var url = new URL(form.action);
     url.search = filterQuery(form).toString();
-    closeSheets();
+    await slideSheetAway(form.closest("dialog"));
     navigateTo(url, { mode: "replace" });
   });
 }
@@ -1278,7 +1310,10 @@ function setWeekLoading(header, loading) {
 function settleWeeks() {
   document.querySelectorAll(".week-header.is-loading").forEach(function (header) { setWeekLoading(header, false); });
   document.querySelectorAll(".week .htmx-request").forEach(function (element) { element.classList.remove("htmx-request"); });
-  document.querySelectorAll("dialog[data-sheet][open]").forEach(function (sheet) { sheet.removeAttribute("open"); });
+  document.querySelectorAll("dialog[data-sheet][open]").forEach(function (sheet) {
+    sheet.removeAttribute("open");
+    sheet.classList.remove("is-shown");
+  });
 }
 
 function initWeeks() {
