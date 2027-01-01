@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load covers %}
 
-{% block title %}{{ paper.title }} — {{ SITE_NAME }}{% endblock %}
+{% block title %}{{ paper.title }} | {{ SITE_NAME }}{% endblock %}
 
 {# This is the page readers actually share, so the card a link preview builds #}
 {# should be about the paper rather than about the site.                      #}
@@ -70,7 +70,7 @@
   <p class="tags">{% for tag in summary.tags %}<span class="tag">{{ tag }}</span>{% endfor %}</p>
   {% endwith %}
 
-  <p class="summary-disclaimer">AI-generated from the PubMed abstract. Verify important details in the original abstract and full paper.</p>
+  <p class="summary-disclaimer">Written by AI from the PubMed abstract. AI can make mistakes, so check the full paper before acting on it.</p>
   {% elif paper.summary_status == "pending" %}
   <div class="detail-pending" role="status">
     <span class="detail-pending-spinner" aria-hidden="true"></span>

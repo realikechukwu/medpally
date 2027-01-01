@@ -158,7 +158,7 @@ def test_resend_is_rate_limited_and_says_so(client):
     resp = client.post(reverse("accounts:resend_verification"), follow=True)
 
     assert len(mail.outbox) == 1, "allauth's cooldown should swallow the second"
-    assert "moments ago" in " ".join(str(m) for m in resp.context["messages"])
+    assert "just sent you" in " ".join(str(m) for m in resp.context["messages"])
 
 
 def test_resend_does_nothing_for_an_already_verified_address(client):

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Add a paper — {{ SITE_NAME }}{% endblock %}
+{% block title %}Add a paper | {{ SITE_NAME }}{% endblock %}
 
 {% block nav_leading %}{% url 'feed:read_later' as saved_url %}{% include "_nav_back.html" with href=saved_url label="Saved" %}{% endblock %}
 

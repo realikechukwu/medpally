@@ -374,8 +374,7 @@ def resend_verification(request: HttpRequest) -> HttpResponse:
     elif not send_verification_email_to_address(request, address):
         messages.info(
             request,
-            "We sent a verification email moments ago — please check your inbox "
-            "and spam folder before requesting another.",
+            "We've just sent you a verification email. Please check your inbox and spam folder.",
         )
     return redirect("accounts:account")
 

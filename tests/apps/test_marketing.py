@@ -86,7 +86,7 @@ def test_footer_has_small_plain_information_links_on_every_page(client):
     [
         ("/privacy/", b"Information we collect"),
         ("/terms/", b"Not medical advice"),
-        ("/ai-summaries/", b"How AI summarisation works"),
+        ("/ai-summaries/", b"How the AI summaries work"),
     ],
 )
 def test_information_pages_are_public(client, path, expected):

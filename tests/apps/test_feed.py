@@ -925,7 +925,7 @@ def test_public_paper_detail_is_visible_without_login(client, circulation):
     resp = client.get(reverse("paper_detail", args=[paper.pmid]))
     assert resp.status_code == 200
     assert b"Public note" in resp.content
-    assert b"AI-generated from the PubMed abstract" in resp.content
+    assert b"Written by AI from the PubMed abstract" in resp.content
 
 
 def test_public_paper_detail_404s_for_unsummarised_paper(client, circulation):
