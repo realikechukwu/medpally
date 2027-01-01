@@ -20,13 +20,24 @@ logger = logging.getLogger(__name__)
 # Models that reject the `temperature` parameter outright. The legacy script sent
 # temperature=0.2 unconditionally, which 400s the moment OPENAI_MODEL is pointed
 # at a reasoning model.
-NO_TEMPERATURE_PREFIXES = ("o1", "o3", "o4", "gpt-5")
+NO_TEMPERATURE_PREFIXES = ("o1", "o3", "o4", "gpt-5", "gpt-6")
+
+# gpt-6-luna reasons at "medium" by default and rejects a custom temperature
+# while doing so. With reasoning off it accepts one, costs fewer output tokens,
+# and is ample for restating an abstract in five fields.
+NO_REASONING_PREFIXES = ("gpt-6-luna",)
+
+DEFAULT_MODEL = "gpt-6-luna"
 
 DEFAULT_TEMPERATURE = 0.2
 
 
+def disables_reasoning(model: str) -> bool:
+    return model.lower().startswith(NO_REASONING_PREFIXES)
+
+
 def supports_temperature(model: str) -> bool:
-    return not model.lower().startswith(NO_TEMPERATURE_PREFIXES)
+    return disables_reasoning(model) or not model.lower().startswith(NO_TEMPERATURE_PREFIXES)
 
 
 class Summariser(Protocol):
@@ -36,7 +47,7 @@ class Summariser(Protocol):
 
 
 class OpenAISummariser:
-    def __init__(self, *, api_key: str, model: str = "gpt-4o-mini", client: Any = None) -> None:
+    def __init__(self, *, api_key: str, model: str = DEFAULT_MODEL, client: Any = None) -> None:
         if client is None:
             from openai import OpenAI
 
@@ -62,6 +73,8 @@ class OpenAISummariser:
             ],
             "response_format": cast(Any, {"type": "json_schema", "json_schema": SUMMARY_SCHEMA}),
         }
+        if disables_reasoning(self.model):
+            kwargs["reasoning_effort"] = "none"
         if supports_temperature(self.model):
             kwargs["temperature"] = DEFAULT_TEMPERATURE
 

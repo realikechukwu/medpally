@@ -22,7 +22,7 @@ from typing import Any
 from .pubmed.client import PubMedClient
 from .pubmed.models import FetchedArticle
 from .relevance import SpecialtyRules, match_specialty
-from .summarise.client import FakeSummariser, OpenAISummariser
+from .summarise.client import DEFAULT_MODEL, FakeSummariser, OpenAISummariser
 from .summarise.select import rank_summary_candidates
 
 
@@ -122,7 +122,7 @@ def cmd_summarise(args: argparse.Namespace) -> int:
             print("OPENAI_API_KEY must be set (or pass --fake).", file=sys.stderr)
             return 2
         summariser = OpenAISummariser(
-            api_key=api_key, model=os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+            api_key=api_key, model=os.getenv("OPENAI_MODEL", DEFAULT_MODEL)
         )
 
     for article in ranked:

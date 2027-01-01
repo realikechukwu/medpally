@@ -150,18 +150,19 @@ class StubOpenAI:
 
 def test_openai_summariser_builds_the_expected_request():
     stub = StubOpenAI()
-    summariser = OpenAISummariser(api_key="k", model="gpt-4o-mini", client=stub)
+    summariser = OpenAISummariser(api_key="k", model="gpt-6-luna", client=stub)
     note = summariser.summarise(make_article(), "cardiology")
 
     kwargs = stub.last_kwargs
-    assert kwargs["model"] == "gpt-4o-mini"
+    assert kwargs["model"] == "gpt-6-luna"
+    assert kwargs["reasoning_effort"] == "none"
     assert kwargs["temperature"] == DEFAULT_TEMPERATURE
     assert kwargs["response_format"]["type"] == "json_schema"
     assert kwargs["response_format"]["json_schema"] is SUMMARY_SCHEMA
     assert [m["role"] for m in kwargs["messages"]] == ["system", "user"]
 
     assert note.study_type == "RCT"
-    assert note.model_name == "gpt-4o-mini"
+    assert note.model_name == "gpt-6-luna"
     assert note.prompt_version == PROMPT_VERSION
     assert (note.input_tokens, note.output_tokens) == (1500, 250)
 
@@ -174,6 +175,8 @@ def test_openai_summariser_builds_the_expected_request():
         ("o1", False),
         ("o3-mini", False),
         ("gpt-5", False),
+        ("gpt-6-luna", True),
+        ("gpt-6.1-terra", False),
     ],
 )
 def test_temperature_is_gated_on_model_capability(model, expected):
@@ -184,6 +187,15 @@ def test_temperature_is_gated_on_model_capability(model, expected):
     stub = StubOpenAI()
     OpenAISummariser(api_key="k", model=model, client=stub).summarise(make_article(), "cardiology")
     assert ("temperature" in stub.last_kwargs) is expected
+
+
+@pytest.mark.parametrize(("model", "expected"), [("gpt-6-luna", True), ("gpt-4o-mini", False)])
+def test_reasoning_is_switched_off_only_where_supported(model, expected):
+    """gpt-6-luna 400s on our temperature unless reasoning is off; gpt-4o-mini
+    does not know the parameter."""
+    stub = StubOpenAI()
+    OpenAISummariser(api_key="k", model=model, client=stub).summarise(make_article(), "cardiology")
+    assert ("reasoning_effort" in stub.last_kwargs) is expected
 
 
 def test_empty_response_raises():

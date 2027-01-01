@@ -219,7 +219,7 @@ PUBMED_API_KEY = env("NCBI_API_KEY", default="")
 PUBMED_TOOL_NAME = env("PUBMED_TOOL_NAME", default="medpally")
 
 OPENAI_API_KEY = env("OPENAI_API_KEY", default="")
-OPENAI_MODEL = env("OPENAI_MODEL", default="gpt-4o-mini")
+OPENAI_MODEL = env("OPENAI_MODEL", default="gpt-6-luna")
 SUMMARY_MAX_PER_RUN = env.int("SUMMARY_MAX_PER_RUN", default=400)
 SUMMARY_MIN_ABSTRACT_CHARS = env.int("SUMMARY_MIN_ABSTRACT_CHARS", default=200)
 
