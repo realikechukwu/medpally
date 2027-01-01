@@ -17,6 +17,8 @@ def site(request: HttpRequest) -> dict[str, Any]:
         "SITE_NAME": settings.SITE_NAME,
         "SITE_BASE_URL": settings.SITE_BASE_URL,
         "MARKETING_BASE_URL": settings.MARKETING_BASE_URL,
+        "FIND_BASE_URL": settings.FIND_BASE_URL,
+        "AI_CARDIO_BASE_URL": settings.AI_CARDIO_BASE_URL,
         "GOOGLE_OAUTH_ENABLED": settings.GOOGLE_OAUTH_ENABLED,
     }
     user = getattr(request, "user", None)

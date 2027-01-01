@@ -7,6 +7,8 @@ from django.templatetags.static import static
 from django.utils import timezone
 from django.views.decorators.cache import cache_control
 
+from apps.common.find import latest_listings
+
 
 def landing(request: HttpRequest) -> HttpResponse:
     """What sits at /.
@@ -26,7 +28,7 @@ def landing(request: HttpRequest) -> HttpResponse:
 
 @cache_control(public=True, max_age=300)
 def marketing_home(request: HttpRequest) -> HttpResponse:
-    return render(request, "marketing/home.html")
+    return render(request, "marketing/home.html", {"latest_listings": latest_listings()})
 
 
 @cache_control(public=True, max_age=300)

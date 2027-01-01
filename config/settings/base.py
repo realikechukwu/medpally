@@ -28,6 +28,9 @@ MARKETING_HOSTS = frozenset(
         default=["web.medpally.com", "medpally.com", "www.medpally.com"],
     )
 )
+# The sibling sites the public homepage links to.
+FIND_BASE_URL = "https://find.medpally.com"
+AI_CARDIO_BASE_URL = "https://aicardio.medpally.com"
 SITE_ID = 1
 
 # ---------------------------------------------------------------- apps

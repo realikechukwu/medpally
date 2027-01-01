@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}MedPally — Medical research, easier to follow{% endblock %}</title>
-  <meta name="description" content="{% block meta_description %}A personalised feed of concise medical research summaries from the journals that matter to your practice.{% endblock %}">
+  <title>{% block title %}MedPally: medical papers and cardiology resources for clinicians{% endblock %}</title>
+  <meta name="description" content="{% block meta_description %}MedPally brings together a feed of new papers, a directory of cardiology resources and a guide to AI in cardiology.{% endblock %}">
   <meta name="theme-color" content="#123A4D">
   <link rel="canonical" href="{{ MARKETING_BASE_URL }}{{ request.path }}">
 
   <meta property="og:site_name" content="{{ SITE_NAME }}">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="{% block og_title %}MedPally — Medical research, easier to follow{% endblock %}">
-  <meta property="og:description" content="{% block og_description %}A personalised feed of concise medical research summaries from the journals that matter to your practice.{% endblock %}">
+  <meta property="og:title" content="{% block og_title %}MedPally: medical papers and cardiology resources for clinicians{% endblock %}">
+  <meta property="og:description" content="{% block og_description %}MedPally brings together a feed of new papers, a directory of cardiology resources and a guide to AI in cardiology.{% endblock %}">
   <meta property="og:url" content="{{ MARKETING_BASE_URL }}{{ request.path }}">
   <meta property="og:image" content="{{ MARKETING_BASE_URL }}{% static 'img/brand/og-image.png' %}">
   <meta property="og:image:width" content="1200">
@@ -21,34 +21,71 @@
   <link rel="icon" href="{% static 'img/brand/favicon.ico' %}" sizes="32x32">
   <link rel="icon" type="image/svg+xml" href="{% static 'img/brand/logo-mark.svg' %}">
   <link rel="apple-touch-icon" href="{% static 'img/brand/apple-touch-icon.png' %}">
-  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <link rel="stylesheet" href="{% static 'css/marketing.css' %}">
+  <script src="{% static 'js/marketing.js' %}" defer></script>
 </head>
-<body class="marketing-body">
+<body>
   <header class="marketing-header">
     <div class="marketing-shell marketing-header-inner">
       <a class="marketing-brand" href="/" aria-label="MedPally home">
-        <span class="brand-tile">{% include "_logo.html" %}</span>
+        <span class="marketing-brand-tile">{% include "_logo.html" %}</span>
         <span>{{ SITE_NAME }}</span>
       </a>
-      <nav class="marketing-nav" aria-label="Primary navigation">
-        <a href="/ai-summaries/">AI summaries</a>
-        <a href="{{ SITE_BASE_URL }}/accounts/login/">Sign in</a>
-        <a class="marketing-nav-cta" href="{{ SITE_BASE_URL }}/accounts/signup/">Get started</a>
+      <nav class="marketing-nav" aria-label="Account">
+        <a href="{{ SITE_BASE_URL }}/accounts/login/">Sign in to the MedPally app</a>
       </nav>
+      <button class="marketing-menu-button" id="menu-open" type="button">Menu</button>
     </div>
   </header>
 
-  <main>{% block content %}{% endblock %}</main>
+  {# Phones only; wider screens, and phones without JavaScript, keep the link above. #}
+  <dialog class="marketing-menu" id="menu" aria-label="Menu">
+    <div class="marketing-header">
+      <div class="marketing-shell marketing-header-inner">
+        <a class="marketing-brand" href="/" aria-label="MedPally home">
+          <span class="marketing-brand-tile">{% include "_logo.html" %}</span>
+          <span>{{ SITE_NAME }}</span>
+        </a>
+        <form method="dialog"><button class="marketing-menu-button" autofocus>Close</button></form>
+      </div>
+    </div>
+    <nav class="marketing-shell marketing-menu-list" aria-label="MedPally sites">
+      <section>
+        <h2><a href="{{ SITE_BASE_URL }}/">MedPally</a></h2>
+        <p>New papers from the journals you choose</p>
+        <ul>
+          <li><a href="{{ SITE_BASE_URL }}/accounts/login/">Sign in</a></li>
+          <li><a href="{{ SITE_BASE_URL }}/accounts/signup/">Create a free account</a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><a href="{{ FIND_BASE_URL }}/">MedPally Find</a></h2>
+        <p>Cardiology resources, no account needed</p>
+        <ul>
+          <li><a href="{{ FIND_BASE_URL }}/browse/">Search resources</a></li>
+          <li><a href="{{ FIND_BASE_URL }}/topics/">Browse by topic</a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><a href="{{ AI_CARDIO_BASE_URL }}/">AI in Cardiology Decoded</a></h2>
+        <p>A plain-language guide, no account needed</p>
+      </section>
+    </nav>
+  </dialog>
+
+  <main class="marketing-shell">{% block content %}{% endblock %}</main>
 
   <footer class="marketing-footer">
-    <div class="marketing-shell marketing-footer-inner">
-      <span>&copy; {% now "Y" %} {{ SITE_NAME }}</span>
+    <div class="marketing-shell">
+      <p>MedPally is run by <a href="https://marlosolutions.com/">Marlo Solutions Ltd</a>, a company registered in England and Wales, number 17309992.</p>
       <nav class="marketing-footer-links" aria-label="Legal and information">
-        <a href="/privacy/">Privacy</a>
-        <a href="/terms/">Terms</a>
-        <a href="/ai-summaries/">AI summarisation</a>
-        <a href="https://find.medpally.com/">Cardiology learning resources</a>
+        <a href="/privacy/">MedPally privacy</a>
+        <a href="/terms/">MedPally terms</a>
+        <a href="{{ FIND_BASE_URL }}/privacy/">Find privacy</a>
+        <a href="{{ FIND_BASE_URL }}/terms/">Find terms</a>
+        <a href="{{ FIND_BASE_URL }}/about/">About Find</a>
       </nav>
+      <p class="marketing-muted">For clinicians and learners. Not a substitute for clinical judgement or local guidelines.</p>
     </div>
   </footer>
 </body>
